@@ -71,7 +71,7 @@ Each decision records what was chosen, why, and its consequences. Versions are t
 - Job concurrency is a semaphore (1–4, default 2) created at start-up; changing it applies after restart.
 
 ## D-019 First-party license
-- **Not chosen.** Apache-2.0 or MIT is proposed by the plan but requires the owner's decision; no `LICENSE` file is created and Cargo `license` fields were removed.
+- **MIT** (chosen by the owner, 2026-12-24): see `LICENSE`. Third-party components keep their own licenses.
 
 ## D-020 Persistence
 - SQLite (rusqlite 0.37, bundled SQLite compiled with MSVC), rollback journal (no WAL side files), foreign keys on, versioned migrations in a transaction. History and recent files are **off by default**; no passwords, document content or option JSON are stored.

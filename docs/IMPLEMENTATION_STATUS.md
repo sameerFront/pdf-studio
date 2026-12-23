@@ -82,4 +82,4 @@ Windows 11 Home 10.0.26300 x64 · Rust 1.99.1 MSVC (directory override) · MSVC 
 2. Add automated UI tests for viewer rendering, organizer drag/keyboard, editor interactions, crop/sign/redact/compare screens (desktop WebDriver harness in `tests/desktop/run.mjs`).
 3. Font subsetting for generated text; resize handles in the editor; outline merging on merge.
 4. All planned tools are implemented; widen real-world fixture coverage (corpus of producer PDFs) for P2 tools (with veraPDF; installation approved by the owner) are next; see DECISIONS D-014 and D-021.
-5. Choose the first-party license; set up CI and code signing.
+5. Set up CI and code signing.

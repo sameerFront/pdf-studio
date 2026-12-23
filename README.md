@@ -4,6 +4,9 @@ An offline, local-first desktop PDF toolkit (the only network use is the optiona
 
 > Status: development build. See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) for exactly which tools are implemented and verified, and [docs/TEST_REPORT.md](docs/TEST_REPORT.md) for the tests that were actually run.
 
+## Download
+Get `PDF-Studio-Setup-<version>.exe` from the [latest release](https://github.com/sameerFront/pdf-studio/releases/latest) and run it (Windows 10/11 x64, no administrator rights). To update, run the newer installer: it replaces the old version and keeps your settings. The installer is not code-signed, so SmartScreen may warn: More info → Run anyway.
+
 ## Tool availability (this build)
 | Category | Available (real engine execution, verified outputs) | Disabled with reason |
 |---|---|---|
@@ -41,4 +44,4 @@ Real-engine Rust tests: `cargo test --workspace`. UI: `bun run test:unit` (Vites
 [Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/DECISIONS.md) · [Security](docs/SECURITY.md) · [Engines](docs/ENGINES.md) · [Release](docs/RELEASE.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
 ## License
-The first-party license has not been chosen yet (owner decision pending). Third-party components keep their own licenses.
+PDF Studio is released under the [MIT License](LICENSE). Bundled and third-party components keep their own licenses, see [Third-party notices](THIRD_PARTY_NOTICES.md).

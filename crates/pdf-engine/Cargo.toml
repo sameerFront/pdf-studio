@@ -2,6 +2,7 @@
 name = "pdf-engine"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish = false
 description = "PDF Studio engine adapters and document operations (QPDF, lopdf, PDFium, printpdf, image)"
 
