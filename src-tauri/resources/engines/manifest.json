@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "engines": [
+    {
+      "id": "qpdf",
+      "version": "12.4.2",
+      "arch": "x86_64-pc-windows-msvc",
+      "source": "https://github.com/qpdf/qpdf/releases/download/v12.4.2/qpdf-12.4.2-msvc64.zip",
+      "archiveSha256": "db87077e683630c1217e0e8f9a20a9749d952ab676e881c3689187763a5de25d",
+      "archiveShaSources": ["GitHub release asset digest", "qpdf-12.4.2.sha256 (release file)"],
+      "license": "Apache-2.0",
+      "files": {
+        "qpdf/qpdf.exe": "1bdaf878f37eaffea1ea3c30591214c77636a0f2fc7432427516b6e22e36c0ff",
+        "qpdf/qpdf30.dll": "8812952678de93e0750308a113aa650e9161af466f9770679ea9673adeb61041",
+        "qpdf/fix-qdf.exe": "110741af48048dcdea7d9b14da685b855be71617f5d76aad42036a2304616656",
+        "qpdf/zlib-flate.exe": "dbe9a8e3ef6f9a2ab4850630c13c18a1e8e29fe15abf0c1c86c98a92ed174ebb",
+        "qpdf/concrt140.dll": "54716f0738af891f283d213b5c8d11b25896bb8ee3097d301eae718560cf974e",
+        "qpdf/msvcp140.dll": "7c26614e1d733892c2deac7e245ce115504b1d80592dd0a01b08e3e5a55f89ca",
+        "qpdf/msvcp140_1.dll": "206c931bf90fdad8816de3b5e2ef80b2bcaa9406c89ecc05fe6fddffe251e982",
+        "qpdf/msvcp140_2.dll": "d50d7883f20d1dc6191768d3746f52dd9cac89c346ffaed5be1f110c2f34a838",
+        "qpdf/msvcp140_atomic_wait.dll": "3d0cbfaa1bf3eecf5a3f4491d2960ee803cb994f30292c6adc4a07c498f60e2b",
+        "qpdf/msvcp140_codecvt_ids.dll": "8a65c7596ef2e6938731f5a1058e7e40145b6d97967cc649231a076b9a608d78",
+        "qpdf/vcruntime140.dll": "d1f4225df2cd877dbf130d5668a021dce3f94118455ff5ec952061c30afc9ce7",
+        "qpdf/vcruntime140_1.dll": "a7146c08f89fe5b04541ab507cdb59ff7b44534d4ba3c668a426c6450a03434e"
+      }
+    },
+    {
+      "id": "pdfium",
+      "version": "chromium/8179",
+      "arch": "x86_64-pc-windows-msvc",
+      "source": "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium/8179/pdfium-win-x64.tgz",
+      "archiveSha256": "836a77c9053f624839c66010cddea7b675628a36b8831d2330178bb169d241b6",
+      "archiveShaSources": ["GitHub release asset digest"],
+      "license": "BSD-3-Clause and bundled third-party licenses (resources/engines/pdfium/licenses)",
+      "files": {
+        "pdfium/pdfium.dll": "b9324fe77556753e24443b8ff1d03b39a3aa01ccd6e56e7debb82922438e8965"
+      }
+    }
+  ]
+}

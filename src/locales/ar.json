@@ -1,0 +1,815 @@
+{
+  "app": {
+    "name": "PDF Studio",
+    "tagline": "أدوات PDF بلا اتصال",
+    "privacy": "تتم كل المعالجة على هذا الجهاز. لا تُرفع ملفاتك أبدًا."
+  },
+  "nav": {
+    "home": "الرئيسية",
+    "allTools": "كل الأدوات",
+    "viewer": "عارض PDF",
+    "jobs": "المهام",
+    "history": "السجل",
+    "settings": "الإعدادات",
+    "engines": "المحركات",
+    "about": "حول",
+    "back": "رجوع",
+    "skipToContent": "انتقل إلى المحتوى"
+  },
+  "categories": {
+    "organize": "تنظيم",
+    "convert": "تحويل",
+    "optimize": "تحسين وإصلاح",
+    "edit": "تحرير",
+    "security": "الأمان",
+    "ocr": "التعرف الضوئي"
+  },
+  "tools": {
+    "merge-pdf": {
+      "name": "دمج PDF",
+      "description": "اجمع عدة ملفات PDF في ملف واحد بالترتيب الذي تختاره."
+    },
+    "split-pdf": {
+      "name": "تقسيم PDF",
+      "description": "قسّم الملف إلى صفحات منفردة أو فترات ثابتة أو نطاقات مخصصة."
+    },
+    "organize-pdf": {
+      "name": "تنظيم الصفحات",
+      "description": "أعد ترتيب الصفحات وتدويرها وتكرارها وحذفها وإدراجها بصريًا."
+    },
+    "remove-pages": {
+      "name": "حذف صفحات",
+      "description": "احذف الصفحات المحددة من ملف PDF."
+    },
+    "extract-pages": {
+      "name": "استخراج صفحات",
+      "description": "احفظ الصفحات المحددة في ملف جديد أو في ملفات منفصلة."
+    },
+    "rotate-pdf": {
+      "name": "تدوير PDF",
+      "description": "دوّر كل الصفحات أو المحدد منها بزاوية 90 أو 180 أو 270 درجة."
+    },
+    "duplicate-pages": {
+      "name": "تكرار صفحات",
+      "description": "كرّر الصفحات المحددة في موضع تختاره."
+    },
+    "reverse-pages": {
+      "name": "عكس الصفحات",
+      "description": "اعكس ترتيب كل الصفحات أو نطاق منها."
+    },
+    "insert-pages": {
+      "name": "إدراج صفحات",
+      "description": "أدرج صفحات فارغة أو صفحات من ملف PDF آخر."
+    },
+    "word-to-pdf": {
+      "name": "Word إلى PDF",
+      "description": "حوّل مستندات DOC وDOCX وODT وRTF باستخدام LibreOffice."
+    },
+    "excel-to-pdf": {
+      "name": "Excel إلى PDF",
+      "description": "حوّل جداول XLS وXLSX وODS باستخدام LibreOffice."
+    },
+    "powerpoint-to-pdf": {
+      "name": "PowerPoint إلى PDF",
+      "description": "حوّل عروض PPT وPPTX وODP باستخدام LibreOffice."
+    },
+    "images-to-pdf": {
+      "name": "صور إلى PDF",
+      "description": "حوّل صور JPG أو PNG أو WEBP أو TIFF إلى ملف PDF."
+    },
+    "html-to-pdf": {
+      "name": "HTML إلى PDF",
+      "description": "اطبع ملف HTML محليًا أو نص HTML ملصوقًا إلى PDF دون اتصال."
+    },
+    "text-to-pdf": {
+      "name": "نص إلى PDF",
+      "description": "أنشئ ملف PDF من نص UTF-8، بما في ذلك العربية."
+    },
+    "pdf-to-images": {
+      "name": "PDF إلى صور",
+      "description": "حوّل الصفحات إلى صور PNG أو JPG أو WEBP أو TIFF."
+    },
+    "pdf-to-text": {
+      "name": "PDF إلى نص",
+      "description": "استخرج نص ملف PDF إلى ملف UTF-8."
+    },
+    "extract-images": {
+      "name": "استخراج الصور",
+      "description": "احفظ الصور المضمنة في ملف PDF."
+    },
+    "pdf-to-word": {
+      "name": "PDF إلى Word",
+      "description": "ملف DOCX قابل للتحرير: فقرات وعناوين وجداول وصور."
+    },
+    "pdf-to-excel": {
+      "name": "PDF إلى Excel",
+      "description": "الجداول المكتشفة إلى ملف XLSX قابل للتحرير."
+    },
+    "pdf-to-powerpoint": {
+      "name": "PDF إلى PowerPoint",
+      "description": "شريحة لكل صفحة مع نص قابل للتحرير."
+    },
+    "compress-pdf": {
+      "name": "ضغط PDF",
+      "description": "صغّر حجم الملف دون فقدان أو بإعادة ضغط الصور."
+    },
+    "repair-pdf": {
+      "name": "إصلاح PDF",
+      "description": "حاول استعادة ملف PDF تالف."
+    },
+    "flatten-pdf": {
+      "name": "تسطيح PDF",
+      "description": "ادمج حقول النماذج والتعليقات في محتوى الصفحة."
+    },
+    "pdf-to-pdfa": {
+      "name": "PDF إلى PDF/A",
+      "description": "ملف PDF/A-2b جاهز للأرشفة ومُتحقق منه بواسطة veraPDF."
+    },
+    "edit-pdf": {
+      "name": "تحرير PDF",
+      "description": "أضف نصوصًا وصورًا وأشكالًا ورسومًا وتظليلًا وتعليقات."
+    },
+    "watermark-pdf": {
+      "name": "علامة مائية",
+      "description": "اختم نصًا أو صورة فوق صفحاتك."
+    },
+    "page-numbers": {
+      "name": "ترقيم الصفحات",
+      "description": "أضف أرقام الصفحات بالتنسيق والموضع الذي تريده."
+    },
+    "crop-pdf": {
+      "name": "قص PDF",
+      "description": "حدّد المنطقة المرئية من الصفحات."
+    },
+    "header-footer": {
+      "name": "الرأس والتذييل",
+      "description": "أضف رأسًا وتذييلًا مع متغيرات الصفحة والتاريخ واسم الملف."
+    },
+    "edit-metadata": {
+      "name": "تحرير البيانات الوصفية",
+      "description": "غيّر العنوان والمؤلف والموضوع والكلمات المفتاحية."
+    },
+    "sign-pdf": {
+      "name": "توقيع PDF",
+      "description": "ارسم توقيعًا مرئيًا أو اكتبه أو استورده وضعه على صفحة."
+    },
+    "redact-pdf": {
+      "name": "تنقيح PDF",
+      "description": "احجب النصوص والمناطق نهائيًا."
+    },
+    "compare-pdf": {
+      "name": "مقارنة ملفات PDF",
+      "description": "اكتشف الصفحات المضافة والمحذوفة والمعدلة بين ملفين."
+    },
+    "fill-pdf-form": {
+      "name": "تعبئة نموذج",
+      "description": "املأ حقول نماذج AcroForm وسطّحها إن شئت."
+    },
+    "edit-original-text": {
+      "name": "تحرير النص الأصلي",
+      "description": "تغيير النص الموجود في ملف PDF."
+    },
+    "protect-pdf": {
+      "name": "حماية PDF",
+      "description": "شفّر الملف بكلمة مرور وبمعيار AES-256."
+    },
+    "unlock-pdf": {
+      "name": "فتح قفل PDF",
+      "description": "أزل كلمة المرور من ملف يحق لك فتحه."
+    },
+    "pdf-permissions": {
+      "name": "الأذونات",
+      "description": "قيّد الطباعة والنسخ والتحرير."
+    },
+    "remove-metadata": {
+      "name": "إزالة البيانات الوصفية",
+      "description": "احذف معلومات المستند وبيانات XMP والمرفقات."
+    },
+    "digital-signature": {
+      "name": "توقيع رقمي",
+      "description": "التوقيع بشهادتك (pfx)."
+    },
+    "verify-signature": {
+      "name": "التحقق من التوقيع",
+      "description": "فحص التوقيعات المبنية على الشهادات."
+    },
+    "ocr-pdf": {
+      "name": "التعرف الضوئي على PDF",
+      "description": "اجعل ملفات PDF الممسوحة قابلة للبحث (العربية والإنجليزية)."
+    },
+    "image-to-text": {
+      "name": "صورة إلى نص",
+      "description": "تعرّف على النص في الصور."
+    },
+    "scanned-pdf-to-text": {
+      "name": "PDF ممسوح إلى نص",
+      "description": "تعرّف على نص كل صفحة من ملف ممسوح."
+    }
+  },
+  "availability": {
+    "available": "متاحة",
+    "unavailable": "غير متاحة",
+    "qpdfMissing": "لم يُعثر على محرك QPDF المرفق. أعد تثبيت PDF Studio.",
+    "pdfiumMissing": "تعذّر تحميل محرك PDFium المرفق. أعد تثبيت PDF Studio.",
+    "tesseractMissing": "تتطلب Tesseract OCR مع بيانات اللغات. راجع صفحة المحركات.",
+    "libreofficeMissing": "تتطلب LibreOffice. ثبّته ثم حدّث صفحة المحركات.",
+    "htmlRendererMissing": "تتطلب Microsoft Edge (جزء من Windows).",
+    "pdfaValidator": "غير متاحة: ثبّت veraPDF (مع بيئة Java 11 أو أحدث). يُفحص كل ناتج PDF/A بواسطة veraPDF قبل حفظه."
+  },
+  "home": {
+    "searchPlaceholder": "ابحث عن أداة…",
+    "favorites": "المفضلة",
+    "noFavorites": "ضع نجمة على الأدوات لتظهر هنا.",
+    "popular": "الأدوات الشائعة",
+    "recent": "الملفات الأخيرة",
+    "recentOff": "الملفات الأخيرة معطلة. يمكنك تفعيلها من الإعدادات.",
+    "openViewer": "افتح ملف PDF"
+  },
+  "common": {
+    "addFiles": "أضف ملفات",
+    "addFile": "اختر ملفًا",
+    "remove": "إزالة",
+    "moveUp": "تحريك لأعلى",
+    "moveDown": "تحريك لأسفل",
+    "clear": "مسح",
+    "cancel": "إلغاء",
+    "close": "إغلاق",
+    "save": "حفظ",
+    "saveAs": "حفظ باسم…",
+    "apply": "تطبيق",
+    "run": "ابدأ",
+    "retry": "إعادة المحاولة",
+    "open": "فتح",
+    "openFolder": "إظهار في المجلد",
+    "openInViewer": "فتح في العارض",
+    "chooseOutput": "اختر مكان الحفظ",
+    "chooseFolder": "اختر مجلد الإخراج",
+    "outputFile": "ملف الإخراج",
+    "outputFolder": "مجلد الإخراج",
+    "pages": "صفحات",
+    "page": "صفحة",
+    "of": "من",
+    "loading": "جارٍ التحميل…",
+    "none": "لا شيء",
+    "yes": "نعم",
+    "no": "لا",
+    "favorite": "أضف إلى المفضلة",
+    "unfavorite": "أزل من المفضلة",
+    "dropHere": "أفلت الملفات هنا أو انقر للاختيار",
+    "dropHint": "تتم المعالجة محليًا. لا تُغيَّر الملفات الأصلية أبدًا.",
+    "encrypted": "محمي بكلمة مرور",
+    "signed": "موقّع",
+    "password": "كلمة المرور",
+    "unlock": "فتح",
+    "settingsWillApply": "ستُطبَّق هذه الإعدادات",
+    "undo": "تراجع",
+    "redo": "إعادة",
+    "delete": "حذف",
+    "select": "تحديد",
+    "reset": "إعادة تعيين",
+    "copy": "نسخ",
+    "copied": "تم النسخ",
+    "previous": "السابق",
+    "next": "التالي",
+    "refresh": "تحديث",
+    "notSet": "غير محدد",
+    "change": "تغيير",
+    "bytes": "{n} بايت",
+    "kb": "{n} ك.ب",
+    "mb": "{n} م.ب"
+  },
+  "fields": {
+    "pages": "الصفحات",
+    "pagesHint": "مثال: 1-3، 5، -8 (فارغ = كل الصفحات)",
+    "pagesToRemove": "الصفحات المراد حذفها",
+    "pagesToExtract": "الصفحات المراد استخراجها",
+    "pagesToDuplicate": "الصفحات المراد تكرارها",
+    "pagesToReverse": "النطاق المراد عكسه (فارغ = الكل)",
+    "pageRangeFor": "الصفحات من هذا الملف",
+    "splitMode": "التقسيم حسب",
+    "splitEveryPage": "كل صفحة",
+    "splitInterval": "عدد ثابت من الصفحات",
+    "splitRanges": "نطاقات مخصصة",
+    "pagesPerFile": "عدد الصفحات في كل ملف",
+    "rangesList": "النطاقات (افصل الملفات بـ ;)",
+    "rangesListHint": "1-3; 4-6; 7-",
+    "separateFiles": "احفظ كل صفحة في ملف منفصل",
+    "rotation": "التدوير",
+    "rotate90": "90° باتجاه عقارب الساعة",
+    "rotate180": "180°",
+    "rotate270": "90° عكس عقارب الساعة",
+    "copies": "عدد النسخ",
+    "position": "الموضع",
+    "posAfterEach": "بعد كل صفحة أصلية",
+    "posEnd": "في النهاية",
+    "posStart": "في البداية",
+    "posAfterPage": "بعد الصفحة…",
+    "afterPage": "بعد الصفحة",
+    "insertWhat": "إدراج",
+    "blankPages": "صفحات فارغة",
+    "pagesFromPdf": "صفحات من ملف PDF آخر",
+    "blankCount": "عدد الصفحات الفارغة",
+    "pageSize": "حجم الصفحة",
+    "sizeA4": "A4",
+    "sizeLetter": "Letter",
+    "sizeA4Landscape": "A4 أفقي",
+    "sizeLetterLandscape": "Letter أفقي",
+    "sizeImage": "بحجم الصورة",
+    "otherPdf": "ملف PDF المراد إدراجه",
+    "otherPages": "الصفحات من ذلك الملف (فارغ = الكل)",
+    "orientation": "الاتجاه",
+    "orientAuto": "تلقائي",
+    "orientPortrait": "عمودي",
+    "orientLandscape": "أفقي",
+    "marginPt": "الهامش (نقطة)",
+    "marginMm": "الهامش (مم)",
+    "fit": "ملاءمة الصورة",
+    "fitContain": "داخل الصفحة",
+    "fitCover": "ملء الصفحة (مع القص)",
+    "pasteHtml": "HTML (اختياري — وإلا فاختر ملفًا)",
+    "pasteHtmlHint": "<h1>مرحبًا</h1>",
+    "landscape": "أفقي",
+    "fontSize": "حجم الخط",
+    "imageFormat": "تنسيق الصورة",
+    "fmtPng": "PNG",
+    "fmtJpeg": "JPG",
+    "fmtWebp": "WEBP (دون فقدان)",
+    "fmtTiff": "TIFF",
+    "dpi": "الدقة (نقطة في البوصة)",
+    "jpegQuality": "جودة JPG",
+    "transparent": "خلفية شفافة",
+    "pageSeparator": "فاصل الصفحات ({n} = رقم الصفحة)",
+    "compression": "الضغط",
+    "compLossless": "دون فقدان (المحتوى كما هو)",
+    "compBalanced": "متوازن (الصور ~200 نقطة/بوصة)",
+    "compStrong": "قوي (الصور ~150 نقطة/بوصة)",
+    "compMaximum": "أقصى (الصور ~100 نقطة/بوصة)",
+    "watermarkType": "العلامة المائية",
+    "wmText": "نص",
+    "wmImage": "صورة",
+    "text": "النص",
+    "color": "اللون",
+    "image": "الصورة",
+    "scalePercent": "العرض (% من الصفحة)",
+    "opacityPercent": "العتامة (%)",
+    "angle": "الزاوية (درجة)",
+    "placement": "الموضع",
+    "numberFormat": "التنسيق ({n} = الرقم، {total} = آخر رقم)",
+    "startNumber": "الرقم الأول",
+    "headerLeft": "الرأس يسارًا",
+    "headerCenter": "الرأس في الوسط",
+    "headerRight": "الرأس يمينًا",
+    "footerLeft": "التذييل يسارًا",
+    "footerCenter": "التذييل في الوسط",
+    "footerRight": "التذييل يمينًا",
+    "variablesHint": "{page} {total} {date} {file}",
+    "meta": {
+      "title": "العنوان",
+      "author": "المؤلف",
+      "subject": "الموضوع",
+      "keywords": "الكلمات المفتاحية",
+      "creator": "التطبيق المنشئ",
+      "producer": "المنتِج"
+    },
+    "metaHint": "اترك الحقل فارغًا لحذفه.",
+    "openPassword": "كلمة مرور الفتح",
+    "confirmPassword": "تأكيد كلمة المرور",
+    "ownerPasswordOptional": "كلمة مرور المالك (اختيارية)",
+    "ownerPassword": "كلمة مرور المالك",
+    "allowedActions": "الإجراءات المسموح بها",
+    "perm": {
+      "print": "الطباعة",
+      "modify": "التحرير",
+      "extract": "نسخ النصوص والصور",
+      "annotate": "التعليقات",
+      "fillForms": "تعبئة النماذج",
+      "assemble": "تجميع الصفحات"
+    },
+    "rmInfo": "معلومات المستند (العنوان، المؤلف…)",
+    "rmXmp": "بيانات XMP الوصفية",
+    "rmAttachments": "المرفقات المضمنة",
+    "rmAuthors": "أسماء كتّاب التعليقات",
+    "ocrLanguages": "اللغات (رموز Tesseract، مثل eng+ara)",
+    "skipTextPages": "تخطَّ الصفحات التي تحتوي نصًا بالفعل",
+    "placements": {
+      "top-left": "أعلى اليسار",
+      "top-center": "أعلى الوسط",
+      "top-right": "أعلى اليمين",
+      "middle-left": "منتصف اليسار",
+      "center": "الوسط",
+      "middle-right": "منتصف اليمين",
+      "bottom-left": "أسفل اليسار",
+      "bottom-center": "أسفل الوسط",
+      "bottom-right": "أسفل اليمين"
+    },
+    "certificate": "الشهادة (pfx / p12)",
+    "chooseCertificate": "اختيار شهادة",
+    "certificateHint": "ملف PKCS#12 يحتوي على شهادتك ومفتاحك الخاص. يُفتح في الذاكرة فقط ولا يُضاف إلى Windows.",
+    "certificatePassword": "كلمة مرور الشهادة",
+    "signReason": "السبب",
+    "signLocation": "المكان",
+    "signContact": "جهة الاتصال",
+    "includeImages": "تضمين الصور",
+    "excelContent": "المحتوى",
+    "excelTables": "الجداول المكتشفة فقط",
+    "excelTablesAndText": "الجداول والنص",
+    "sheetMode": "الأوراق",
+    "sheetPerTable": "ورقة لكل جدول",
+    "sheetPerPage": "ورقة لكل صفحة",
+    "pptMode": "الشرائح",
+    "pptEditable": "نص قابل للتحرير فوق خلفية الصفحة",
+    "pptImageOnly": "صورة فقط (غير قابلة للتحرير)"
+  },
+  "validation": {
+    "required": "هذا الحقل مطلوب.",
+    "passwordShort": "استخدم 4 أحرف على الأقل.",
+    "passwordMismatch": "كلمتا المرور غير متطابقتين.",
+    "invalidRange": "استخدم أرقام صفحات ونطاقات مثل 1-3، 5.",
+    "needInputs": "أضف {n} ملف (ملفات) على الأقل.",
+    "needOutput": "اختر مكان حفظ النتيجة.",
+    "needImage": "اختر صورة.",
+    "needPdf": "اختر ملف PDF.",
+    "needCertificate": "اختر ملف شهادة."
+  },
+  "warnings": {
+    "signed": "هذا المستند موقّع رقميًا. تعديله سيُبطل التوقيع.",
+    "encryptedOutput": "لن تكون النتيجة محمية بكلمة مرور.",
+    "flatten": "ستتوقف حقول النماذج والتعليقات عن التفاعل.",
+    "visualSignature": "يضيف هذا توقيعًا مرئيًا فقط، وليس توقيعًا رقميًا مبنيًا على شهادة.",
+    "redact": "يحوّل التنقيح كل صفحة إلى صورة: لن يعود النص قابلًا للتحديد أو البحث، وتُزال الروابط والنماذج والإشارات المرجعية. لا يمكن التراجع عن ذلك في الملف الناتج.",
+    "permissions": "تحترم برامج القراءة المتوافقة فقط أذونات PDF؛ وهي ليست حماية قوية من النسخ.",
+    "xfa": "يستخدم هذا النموذج تقنية XFA غير المدعومة. يمكن تعبئة حقول AcroForm فقط.",
+    "crop": "القص يخفي المحتوى خارج المنطقة ولا يزيله.",
+    "digitalSignature": "يُضاف التوقيع كتحديث تزايدي، لذا تبقى التوقيعات الموجودة صالحة. أي تعديل لاحق بأداة أخرى سيُبطله. لا يُضاف ختم زمني موثوق (دون اتصال): وقت التوقيع مأخوذ من ساعة هذا الجهاز.",
+    "pdfToOffice": "يُعاد بناء التخطيط بشكل تقريبي: راجع النتيجة. الصفحات التي لا تحتوي على طبقة نص (الممسوحة ضوئياً) لا تتحول إلى نص قابل للتحرير — استخدم التعرف الضوئي أولاً.",
+    "pdfToExcel": "تُكتشف الجداول من الخطوط ومحاذاة النص. تصبح الأرقام خلايا رقمية، ولا يتحول أي شيء إلى صيغة.",
+    "pdfa": "يحوّل إلى PDF/A-2b للأرشفة طويلة الأمد. تُزال البرمجيات والوسائط والمرفقات والتعليقات غير المسموح بها، وتُضمَّن الخطوط القياسية المفقودة من هذا الجهاز. لا يُحفظ الناتج إلا إذا أكد المدقق المستقل veraPDF أنه PDF/A-2b.",
+    "editOriginalText": "يغيّر النص الحقيقي داخل PDF (يُحذف النص القديم ولا يُغطّى). الأحرف غير الموجودة في الخط الأصلي تُرسم بخط PDF Studio. تصبح التوقيعات الرقمية على المستند غير صالحة."
+  },
+  "jobs": {
+    "created": "جارٍ التحضير…",
+    "validating": "جارٍ فحص الملفات…",
+    "queued": "بانتظار دور المعالجة…",
+    "running": "جارٍ المعالجة…",
+    "verifying": "جارٍ التحقق من النتيجة…",
+    "committing": "جارٍ الحفظ…",
+    "completed": "تم",
+    "failed": "فشل",
+    "cancelled": "أُلغي",
+    "cancel": "إلغاء",
+    "cancelRequested": "جارٍ الإلغاء…",
+    "units": "{done} من {total}",
+    "noJobs": "لا توجد مهام في هذه الجلسة بعد.",
+    "warnings": "تنبيهات",
+    "outputs": "الملفات المحفوظة",
+    "partialOutputs": "حُفظت هذه الملفات قبل حدوث الخطأ:",
+    "sizeReport": "{before} ← {after}",
+    "imagesRecompressed": "أُعيد ضغط {n} صورة",
+    "reconstructReport": "{paragraphs} فقرة، {tables} جدول، {images} صورة",
+    "sheets": "{n} ورقة",
+    "slides": "{n} شريحة"
+  },
+  "errors": {
+    "internal": "حدث خطأ ما.",
+    "invalidInput": "بعض الخيارات غير صالحة.",
+    "invalidRequest": "الطلب غير صالح.",
+    "invalidPageRange": "تحديد الصفحات غير صالح.",
+    "fileNotFound": "لم يُعثر على الملف.",
+    "accessDenied": "رُفض الوصول إلى الملف.",
+    "fileAccessDenied": "رُفض الوصول إلى الملف.",
+    "fileChanged": "تغيّر الملف بعد اختياره. اختره مرة أخرى.",
+    "grantExpired": "انتهت صلاحية اختيار الملف. اختره مرة أخرى.",
+    "wrongGrant": "لا يمكن استخدام هذا الملف هنا.",
+    "unsupportedFormat": "تنسيق الملف غير مدعوم.",
+    "passwordRequired": "يحتاج هذا المستند إلى كلمة مرور.",
+    "invalidPassword": "كلمة المرور غير صحيحة.",
+    "engineMissing": "أحد المحركات المطلوبة غير مثبت.",
+    "engineIncompatible": "أحد المحركات غير متوافق.",
+    "engineTimeout": "استغرق المحرك وقتًا طويلًا فأُوقف.",
+    "engineFailed": "تعذّر على المحرك معالجة هذا الملف.",
+    "diskFull": "لا توجد مساحة كافية على القرص.",
+    "outputExists": "يوجد ملف بهذا الاسم بالفعل.",
+    "outputInvalid": "لم تجتز النتيجة التحقق ولم تُحفظ.",
+    "outputIsInput": "لا يمكن أن يحل الإخراج محل ملف إدخال.",
+    "noOutput": "لم يُنتج أي ملف.",
+    "resourceLimit": "يتجاوز الملف أحد حدود الأمان.",
+    "cancelled": "أُلغيت المهمة.",
+    "unknownJob": "مهمة غير معروفة.",
+    "jobNotCompleted": "لم تكتمل المهمة.",
+    "unknownOutput": "ملف إخراج غير معروف.",
+    "nothingToSave": "لا توجد تغييرات لحفظها.",
+    "invalidImage": "تعذّرت قراءة الصورة.",
+    "notAFile": "يرجى اختيار ملف.",
+    "notAFolder": "يرجى اختيار مجلد.",
+    "invalidName": "اسم الملف غير صالح.",
+    "wrongEngineFile": "هذا ليس ملف البرنامج المتوقع.",
+    "interrupted": "توقفت عند إغلاق التطبيق.",
+    "notInTauri": "يحتاج هذا الإجراء إلى تطبيق سطح المكتب.",
+    "signEncrypted": "لا يمكن توقيع ملفات PDF المحمية بكلمة مرور بعد. أزل الحماية أولاً بأداة فتح PDF.",
+    "installRunning": "يجري تثبيت محرك آخر حاليًا."
+  },
+  "viewer": {
+    "title": "عارض PDF",
+    "open": "افتح ملف PDF",
+    "noDocument": "افتح ملف PDF لعرضه هنا.",
+    "zoomIn": "تكبير",
+    "zoomOut": "تصغير",
+    "fitWidth": "ملاءمة العرض",
+    "fitPage": "ملاءمة الصفحة",
+    "rotateView": "تدوير العرض",
+    "search": "ابحث في المستند",
+    "searchResults": "{n} نتيجة",
+    "thumbnails": "الصفحات",
+    "outline": "المخطط",
+    "noOutline": "لا يحتوي هذا المستند على مخطط.",
+    "print": "طباعة",
+    "saveCopy": "حفظ نسخة",
+    "closeTab": "إغلاق التبويب",
+    "passwordTitle": "كلمة المرور مطلوبة",
+    "passwordPrompt": "أدخل كلمة المرور للملف {name}.",
+    "externalLink": "هل تريد فتح هذا الرابط الخارجي في المتصفح؟\n{url}",
+    "pageLabel": "صفحة {n}"
+  },
+  "editor": {
+    "select": "تحديد",
+    "text": "نص",
+    "image": "صورة",
+    "rect": "مستطيل",
+    "ellipse": "شكل بيضاوي",
+    "line": "خط",
+    "draw": "رسم حر",
+    "highlight": "تظليل",
+    "note": "تعليق",
+    "properties": "الخصائص",
+    "noSelection": "حدّد كائنًا أو اختر أداة وانقر على الصفحة.",
+    "enterText": "اكتب نصًا…",
+    "noteText": "نص التعليق",
+    "stroke": "الحد",
+    "fill": "التعبئة",
+    "noFill": "بلا تعبئة",
+    "strokeWidth": "سماكة الخط",
+    "opacity": "العتامة",
+    "fontSize": "حجم الخط",
+    "rotation": "التدوير",
+    "objects": "{n} كائن",
+    "unsaved": "تغييرات غير محفوظة"
+  },
+  "organizer": {
+    "hint": "اسحب الصفحات لإعادة ترتيبها. استخدم الأزرار للتدوير أو التكرار أو الحذف. استخدم Shift/Ctrl لتحديد عدة صفحات.",
+    "addDocument": "أضف صفحات من ملف PDF",
+    "addBlank": "أدرج صفحة فارغة",
+    "rotateLeft": "تدوير لليسار",
+    "rotateRight": "تدوير لليمين",
+    "duplicate": "تكرار",
+    "selected": "{n} محددة",
+    "empty": "لن تحتوي النتيجة على أي صفحة.",
+    "moveLeft": "انقل إلى الأمام",
+    "moveRight": "انقل إلى الخلف",
+    "blank": "فارغة"
+  },
+  "sign": {
+    "draw": "رسم",
+    "type": "كتابة",
+    "import": "استيراد صورة",
+    "clear": "مسح",
+    "typedName": "اسمك",
+    "placeHint": "اسحب على الصفحة لوضع التوقيع.",
+    "page": "الصفحة"
+  },
+  "redact": {
+    "areasHint": "اسحب على الصفحة لتحديد المناطق المراد حجبها.",
+    "terms": "احجب هذا النص أيضًا (عبارة في كل سطر)",
+    "areas": "{n} منطقة محددة",
+    "resolution": "دقة الإخراج (نقطة/بوصة)"
+  },
+  "crop": {
+    "hint": "اسحب على الصفحة لاختيار المنطقة المرئية.",
+    "applyTo": "طبّق على الصفحات (فارغ = الكل)",
+    "resetCrop": "أزل القص (اعرض الصفحة كاملة)"
+  },
+  "form": {
+    "noFields": "لا يحتوي هذا الملف على حقول نماذج قابلة للتعبئة.",
+    "flatten": "سطّح النموذج بعد التعبئة",
+    "readOnly": "للقراءة فقط",
+    "unsupported": "لا يمكن تعبئة هذا النوع من الحقول."
+  },
+  "compare": {
+    "first": "الملف الأول",
+    "second": "الملف الثاني",
+    "compare": "قارن",
+    "same": "متطابقة",
+    "changed": "معدّلة",
+    "inserted": "مضافة",
+    "deleted": "محذوفة",
+    "summary": "{changed} معدّلة، {inserted} مضافة، {deleted} محذوفة",
+    "added": "كلمات مضافة",
+    "removed": "كلمات محذوفة",
+    "limitations": "تعتمد المقارنة على النص المستخرج وفحص بصري منخفض الدقة. المحتوى المنقول داخل الصفحة يُعد تعديلًا، ولا يُقارن النص داخل الصور.",
+    "similarity": "تشابه النص {n}%",
+    "visual": "الاختلاف البصري {n}%"
+  },
+  "history": {
+    "title": "السجل",
+    "off": "السجل معطل. فعّله من الإعدادات للاحتفاظ بقائمة المهام المكتملة. لا تُخزن محتويات الملفات أو كلمات المرور أبدًا.",
+    "empty": "لا يوجد سجل بعد.",
+    "clear": "امسح السجل",
+    "cleared": "تم مسح السجل",
+    "missing": "الملف لم يعد موجودًا",
+    "search": "صفِّ السجل…"
+  },
+  "settings": {
+    "title": "الإعدادات",
+    "language": "اللغة",
+    "appearance": "المظهر",
+    "themeLight": "فاتح",
+    "themeDark": "داكن",
+    "themeSystem": "حسب النظام",
+    "reducedMotion": "تقليل الحركة",
+    "output": "الإخراج",
+    "defaultFolder": "مجلد الإخراج الافتراضي",
+    "collision": "عند وجود ملف بالاسم نفسه",
+    "collisionRename": "أضف رقمًا إلى الاسم الجديد",
+    "collisionAsk": "أوقف العملية لأختار اسمًا آخر",
+    "privacy": "الخصوصية",
+    "history": "احتفظ بسجل المهام",
+    "recent": "تذكّر الملفات الأخيرة",
+    "clearRecent": "امسح الملفات الأخيرة",
+    "clearCache": "امسح ذاكرة التخزين المؤقت",
+    "cacheCleared": "تم مسح ذاكرة التخزين المؤقت",
+    "performance": "الأداء",
+    "concurrency": "عدد المهام المتزامنة (يُطبق بعد إعادة التشغيل)",
+    "ocr": "التعرف الضوئي",
+    "ocrLanguages": "لغات التعرف الافتراضية",
+    "ocrDpi": "دقة التعرف الافتراضية",
+    "saved": "حُفظت الإعدادات",
+    "erasureNote": "يزيل المسح السجلات من قاعدة البيانات؛ ولا يمحو القرص بشكل آمن.",
+    "themePink": "وردي",
+    "themeBlue": "أزرق"
+  },
+  "engines": {
+    "title": "المحركات",
+    "intro": "يستخدم PDF Studio هذه المحركات المحلية. يمكن تثبيت المحركات الاختيارية لمستخدم Windows الحالي بزر التثبيت، ولا يُنزّل أي شيء قبل موافقتك.",
+    "status": {
+      "available": "متاح",
+      "missing": "غير مثبت",
+      "incompatible": "غير متوافق",
+      "failed": "فشل",
+      "disabled_by_license": "معطل (مراجعة الترخيص)"
+    },
+    "bundled": "مرفق",
+    "external": "خارجي",
+    "license": "الترخيص",
+    "version": "الإصدار",
+    "location": "الموقع",
+    "choose": "اختر البرنامج…",
+    "installHelp": {
+      "tesseract": "اضغط «تثبيت» لإضافة Tesseract OCR 5.4 مع بيانات اللغتين الإنجليزية والعربية (تنزيل نحو 56 ميغابايت). أو ثبّته بنفسك (winget install UB-Mannheim.TesseractOCR) ثم حدّث الصفحة.",
+      "libreoffice": "اضغط «تثبيت» لإضافة LibreOffice 26.8 لمستخدمك (تنزيل نحو 376 ميغابايت ومساحة فارغة 1.7 غيغابايت). أو ثبّته بنفسك ثم حدّث الصفحة.",
+      "verapdf": "اضغط «تثبيت» لإضافة مدقق veraPDF (ومعه بيئة Java إن لم توجد، نحو 82 ميغابايت إجمالًا). يلزم لتحويل PDF/A.",
+      "ghostscript": "لم يُدمج Ghostscript بانتظار مراجعة الترخيص."
+    },
+    "install": {
+      "button": "تثبيت",
+      "start": "تنزيل وتثبيت",
+      "confirmTitle": "تثبيت {name}؟",
+      "confirmText": "سينزّل PDF Studio هذه الملفات من مصادرها الرسمية ويتحقق منها ثم يثبتها لمستخدم Windows الحالي فقط.",
+      "download": "حجم التنزيل",
+      "disk": "المساحة المطلوبة",
+      "folder": "مجلد التثبيت",
+      "verified": "يجب أن يطابق كل ملف بصمة SHA-256 المنشورة له، وإلا فلن يُثبَّت شيء. لا يتغير شيء للمستخدمين الآخرين ولا يُعدَّل متغير PATH.",
+      "uacHint": "قد يطلب Windows الإذن بتشغيل المثبّت. اختر «نعم» للمتابعة.",
+      "starting": "جارٍ البدء…",
+      "phase": {
+        "download": "جارٍ تنزيل {item}",
+        "verify": "جارٍ التحقق من {item}",
+        "extract": "جارٍ فك ضغط {item}",
+        "install": "جارٍ التثبيت…",
+        "languages": "جارٍ إضافة بيانات اللغة {item}",
+        "finish": "جارٍ الإنهاء…"
+      },
+      "done": "تم تثبيت {name}",
+      "cancelled": "أُلغي التثبيت"
+    },
+    "remove": {
+      "button": "إزالة",
+      "confirmTitle": "إزالة {name}؟",
+      "confirmText": "سيُحذف المجلد {folder} الذي ثبّته PDF Studio.",
+      "running": "جارٍ الإزالة…",
+      "done": "أُزيل {name}"
+    }
+  },
+  "about": {
+    "title": "حول",
+    "version": "الإصدار",
+    "platform": "النظام",
+    "data": "مجلد البيانات",
+    "licenses": "تراخيص المصادر المفتوحة",
+    "licensesText": "بُني PDF Studio باستخدام Tauri وVue وQPDF وPDFium وlopdf وprintpdf وimage-rs وrustybuzz وPDF.js وخطوط Noto. راجع ملف THIRD_PARTY_NOTICES.md في مجلد التثبيت لنصوص التراخيص الكاملة.",
+    "noAccount": "بلا حساب أو اشتراك أو تتبع أو إعلانات."
+  },
+  "signatures": {
+    "verify": "فحص التوقيعات",
+    "count": "عدد التوقيعات: {n}",
+    "none": "لا يحتوي هذا الملف على توقيعات بالشهادات.",
+    "limitations": "يتم الفحص على هذا الجهاز فقط: تُقارن الشهادات بالجذور الموثوقة في Windows، ولا يُفحص الإبطال (CRL/OCSP) ولا يُتحقق من الأختام الزمنية.",
+    "unknown": "غير معروف",
+    "unknownSigner": "موقّع غير معروف",
+    "integrity": "سلامة المستند",
+    "chain": "هوية الموقّع",
+    "validity": "صلاحية الشهادة",
+    "time": "وقت التوقيع",
+    "claimed": "كما ادّعاه الموقّع، غير مُثبت",
+    "timestamp": "الختم الزمني",
+    "revocation": "الإبطال",
+    "revocationNotChecked": "لم يُفحص (دون اتصال)",
+    "algorithm": "الخوارزمية",
+    "issuer": "الجهة المُصدرة",
+    "changesAfter": "عُدّل الملف بعد هذا التوقيع (لا تُحلَّل المراجعات اللاحقة).",
+    "expiredNow": "انتهت صلاحية الشهادة منذ التوقيع.",
+    "overall": {
+      "valid": "صالح",
+      "intactUnverifiedIdentity": "الموقّع غير مُتحقَّق منه",
+      "invalid": "غير صالح",
+      "unsupported": "تعذّر الفحص"
+    },
+    "overallHelp": {
+      "valid": "المحتوى الموقّع لم يتغير والشهادة ترتبط بجذر موثوق في Windows.",
+      "intactUnverifiedIdentity": "المحتوى الموقّع لم يتغير، لكن تعذّر تأكيد هوية الموقّع.",
+      "invalid": "تغيّر المحتوى الموقّع أو أن التوقيع غير مطابق.",
+      "unsupported": "يستخدم هذا التوقيع صيغة لا يمكن لهذا الإصدار فحصها."
+    },
+    "kind": {
+      "approval": "توقيع موافقة",
+      "certification": "توقيع اعتماد",
+      "documentTimestamp": "ختم زمني للمستند"
+    },
+    "integrityStatus": {
+      "intact": "لم يتغير منذ التوقيع",
+      "modified": "تغيّر بعد التوقيع",
+      "badSignature": "التوقيع غير مطابق",
+      "malformed": "بيانات التوقيع تالفة",
+      "unsupported": "لم يُفحص"
+    },
+    "chainStatus": {
+      "trusted": "موثوق في Windows",
+      "untrusted": "غير موثوق (جذر مجهول أو موقّع ذاتياً)",
+      "incomplete": "شهادة الجهة المُصدرة مفقودة",
+      "invalid": "سلسلة الشهادات غير صالحة",
+      "notChecked": "لم يُفحص"
+    },
+    "validityStatus": {
+      "valid": "صالحة وقت التوقيع",
+      "expired": "منتهية وقت التوقيع",
+      "notYetValid": "لم تصبح صالحة بعد وقت التوقيع",
+      "notChecked": "لم يُفحص"
+    },
+    "timestampStatus": {
+      "none": "لا يوجد",
+      "presentNotVerified": "موجود، لم يُتحقق منه"
+    },
+    "problem": {
+      "weakAlgorithm": "خوارزمية ضعيفة (SHA-1 أو مفتاح RSA أقصر من 2048 بت).",
+      "keyUsage": "الشهادة غير مخصصة للتوقيع.",
+      "byteRange": "نطاق البايتات الموقّع غير صالح.",
+      "subFilterNotSupported": "صيغة التوقيع هذه غير مدعومة.",
+      "timestampNotSupported": "لا يتم التحقق من الأختام الزمنية للمستند في هذا الإصدار.",
+      "algorithmNotSupported": "خوارزمية التوقيع هذه غير مدعومة.",
+      "multipleSigners": "التوقيعات متعددة الموقّعين غير مدعومة.",
+      "signerCertificateMissing": "شهادة الموقّع غير مضمّنة.",
+      "messageDigestMissing": "لا يحتوي التوقيع على ملخص الرسالة.",
+      "malformedCms": "تعذّرت قراءة بيانات التوقيع.",
+      "chainSignature": "إحدى الشهادات في السلسلة غير موقّعة بشكل صحيح من الجهة المُصدرة أو ليست جهة إصدار.",
+      "other": "مشكلة أخرى."
+    }
+  },
+  "removePages": {
+    "summary": "صفحات للحذف: {removed} · المتبقي {kept} من {total}",
+    "hint": "انقر على أيقونة سلة المهملات في الصفحة لحذفها. انقر مرة أخرى للإبقاء عليها. يمكنك أيضاً كتابة أرقام الصفحات.",
+    "removePage": "حذف الصفحة {n}",
+    "restorePage": "الإبقاء على الصفحة {n} (تراجع عن الحذف)",
+    "restoreAll": "الإبقاء على كل الصفحات",
+    "noneMarked": "حدد صفحة واحدة على الأقل للحذف.",
+    "rangeHint": "يتحدث مع نقراتك، مثل 2، 5-7"
+  },
+  "textEdit": {
+    "hint": "انقر على سطر نص مميّز لتغييره ({n} قابل للتحرير في هذه الصفحة).",
+    "original": "النص الأصلي",
+    "newText": "النص الجديد",
+    "apply": "تطبيق",
+    "revert": "تراجع عن هذا التغيير",
+    "changes": "التغييرات ({n})",
+    "removed": "(حُذف النص)",
+    "noEdits": "غيّر سطر نص واحداً على الأقل.",
+    "editRun": "تحرير النص: {text}",
+    "fontInfo": "الخط: {font}، {size} نقطة",
+    "fontFallback": "غير موجود في الخط الأصلي: {chars} — سيستخدم هذا السطر خط PDF Studio.",
+    "reason": {
+      "invisibleText": "لا يمكن تحرير النص المخفي (طبقة التعرف الضوئي).",
+      "type3Font": "يستخدم هذا النص خطاً من النوع 3 لا يمكن تحريره.",
+      "unsupportedEncoding": "يستخدم هذا الخط ترميزاً لا يمكن تحريره.",
+      "noUnicodeMap": "لا يمكن التعرف على أحرف هذا النص.",
+      "contentParse": "لا يمكن إعادة كتابة محتوى هذه الصفحة بأمان.",
+      "other": "لا يمكن تحرير هذا النص."
+    }
+  }
+}

@@ -1,0 +1,38 @@
+[package]
+name = "pdf-studio"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+name = "pdf_studio_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[features]
+default = []
+# Desktop E2E test adapter (fixture-scoped file selection). Never enabled for releases.
+e2e = []
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+pdf-engine = { path = "../crates/pdf-engine" }
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-window-state = "2"
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+tracing.workspace = true
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tempfile.workspace = true
+sha2.workspace = true
+rusqlite = { version = "0.37", features = ["bundled"] }
+tokio = { version = "1", features = ["sync", "rt", "macros", "time"] }
+base64 = "0.22"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "tiff"] }
+lopdf = "0.47"

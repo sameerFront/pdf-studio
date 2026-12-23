@@ -1,0 +1,49 @@
+[workspace]
+resolver = "2"
+members = ["crates/pdf-engine", "src-tauri"]
+
+[workspace.package]
+version = "0.5.0"
+edition = "2021"
+rust-version = "1.85"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+uuid = { version = "1", features = ["v4", "serde"] }
+tracing = "0.1"
+tempfile = "3"
+sha2 = "0.10"
+
+# Release builds are tuned for size: opt-level "s" overall (measured: exe 23.7 MB -> 18.6 MB),
+# with full optimization kept for the image codec / compression crates that do per-pixel work.
+# panic stays "unwind" so a panic inside a job is reported as a failed job instead of
+# terminating the application.
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+opt-level = "s"
+
+[profile.release.package.image]
+opt-level = 3
+
+[profile.release.package.flate2]
+opt-level = 3
+
+# Pixel work is unusably slow without optimization, also in tests.
+[profile.dev.package.image]
+opt-level = 3
+
+[profile.dev.package.png]
+opt-level = 3
+
+[profile.dev.package.fdeflate]
+opt-level = 3
+
+[profile.dev.package.miniz_oxide]
+opt-level = 3
+
+[profile.dev.package.pdf-engine]
+opt-level = 1

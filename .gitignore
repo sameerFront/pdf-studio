@@ -1,0 +1,15 @@
+node_modules/
+dist/
+target/
+public/pdfjs/
+test-results/
+playwright-report/
+*.local
+.DS_Store
+src-tauri/gen/
+tests/output/
+tests/desktop/bin/
+# Private documents used for local OCR checks
+tests/test.jpeg
+# Installers are published as GitHub releases
+PDF-Studio-*.zip

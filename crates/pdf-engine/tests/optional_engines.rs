@@ -1,0 +1,290 @@
+//! Real tests for the optional engines (Tesseract OCR, LibreOffice). When an engine is not
+//! installed the test prints `SKIPPED (engine missing)` and returns; the test report must then
+//! list it as NOT RUN.
+
+mod common;
+use common::*;
+
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+use pdf_engine::engines::EngineSet;
+use pdf_engine::ops::convert::{
+    self, FitMode, ImagePageSize, ImagesToPdfOptions, Orientation, PdfToImagesOptions, RasterFormat, TextToPdfOptions,
+};
+use pdf_engine::ops::{ocr, office, organize};
+use pdf_engine::verify::verify_pdf;
+
+fn engines() -> EngineSet {
+    EngineSet::discover(engines_dir().parent().unwrap(), None, None)
+}
+
+/// Render a text PDF to a PNG and wrap it as an image-only ("scanned") PDF.
+fn make_scan(env: &Env, name: &str, text: &str) -> (PathBuf, PathBuf) {
+    let src = env.path(&format!("{name}-text.pdf"));
+    let o = TextToPdfOptions { page_width_pt: 595.0, page_height_pt: 842.0, margin_pt: 56.0, font_size: 22.0, line_spacing: 1.4 };
+    convert::text_string_to_pdf(text, &o, &src, &env.ctx).unwrap();
+    let dir = env.path(&format!("{name}-img"));
+    std::fs::create_dir_all(&dir).unwrap();
+    let po = PdfToImagesOptions { format: RasterFormat::Png, dpi: 200.0, jpeg_quality: 90, transparent: false, pages: "".into() };
+    let img = convert::pdf_to_images(&src, None, &po, &dir, name, &env.ctx).unwrap().files[0].0.clone();
+    let scan = env.path(&format!("{name}-scan.pdf"));
+    let io = ImagesToPdfOptions { page_size: ImagePageSize::A4, orientation: Orientation::Portrait, margin_pt: 0.0, fit: FitMode::Contain };
+    convert::images_to_pdf(std::slice::from_ref(&img), &io, &scan, &env.ctx).unwrap();
+    (scan, img)
+}
+
+fn words(s: &str) -> Vec<String> {
+    s.split_whitespace().map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase()).filter(|w| !w.is_empty()).collect()
+}
+
+fn recall(expected: &str, got: &str) -> f32 {
+    let g = words(got);
+    let e = words(expected);
+    e.iter().filter(|w| g.contains(w)).count() as f32 / e.len() as f32
+}
+
+const EN: &str = "Quarterly invoice for the offline archive\nTotal amount due within thirty days";
+const AR: &str = "مرحبا بكم في برنامج الملفات\nهذا نص عربي للتعرف الضوئي";
+
+#[test]
+fn ocr_pdf_makes_scan_searchable_and_skips_text_pages() {
+    let set = engines();
+    let Some(tess) = set.tesseract.clone() else {
+        eprintln!("SKIPPED (engine missing): Tesseract");
+        return;
+    };
+    let env = Env::new();
+    let q = qpdf();
+    let (scan, _) = make_scan(&env, "en", EN);
+    assert!(labels(&scan, None)[0].is_empty(), "fixture must be image-only");
+    let text_page = env.write("t.pdf", &pdf_engine::fixtures::labeled("Native", 1));
+    let mixed = env.path("mixed.pdf");
+    organize::merge(
+        &q,
+        &[organize::MergeInput { source: src(&scan), pages: None }, organize::MergeInput { source: src(&text_page), pages: None }],
+        &mixed,
+        &env.ctx,
+    )
+    .unwrap();
+    let out = env.path("ocr.pdf");
+    let oo = ocr::OcrOptions { languages: "eng".into(), dpi: 300.0, pages: "".into(), skip_text_pages: true };
+    let r = ocr::ocr_pdf(&q, &tess, set.tessdata.as_deref(), &src(&mixed), &oo, &out, &env.ctx).unwrap();
+    assert!(r.warnings.iter().any(|w| w.contains("already contained text")));
+    verify_pdf(&q, &out, None, Some(2), &env.ctx).unwrap();
+    let t = labels(&out, None);
+    let rc = recall(EN, &t[0]);
+    eprintln!("EN OCR word recall: {:.2} — {:?}", rc, t[0]);
+    assert!(rc >= 0.9, "recall {rc}: {}", t[0]);
+    assert_eq!(t[1], "Native1", "text page unchanged, no duplicate OCR text");
+    // Visual appearance unchanged: OCR layer is invisible.
+    let px = |p: &Path| {
+        pdf_engine::pdfium::with(|pd| {
+            let d = pdf_engine::pdfium::open(pd, p, None)?;
+            pdf_engine::pdfium::render_page(&d, 0, pdf_engine::pdfium::RenderOptions { dpi: 36.0, ..Default::default() })
+        })
+        .unwrap()
+        .to_rgb8()
+    };
+    let (a, b) = (px(&mixed), px(&out));
+    let diff = a.pixels().zip(b.pixels()).filter(|(x, y)| x.0.iter().zip(y.0.iter()).any(|(p, q)| p.abs_diff(*q) > 40)).count();
+    assert!((diff as f32) < a.pixels().count() as f32 * 0.002, "OCR layer changed the appearance ({diff} px)");
+}
+
+#[test]
+fn arabic_ocr_and_scanned_pdf_to_text() {
+    let set = engines();
+    let Some(tess) = set.tesseract.clone() else {
+        eprintln!("SKIPPED (engine missing): Tesseract");
+        return;
+    };
+    if !set.tesseract_languages().contains(&"ara".to_string()) {
+        eprintln!("SKIPPED (engine missing): Tesseract Arabic data");
+        return;
+    }
+    let env = Env::new();
+    let (scan_ar, _) = make_scan(&env, "ar", AR);
+    let (scan_en, _) = make_scan(&env, "en", EN);
+    let q = qpdf();
+    let both = env.path("both.pdf");
+    organize::merge(
+        &q,
+        &[organize::MergeInput { source: src(&scan_en), pages: None }, organize::MergeInput { source: src(&scan_ar), pages: None }],
+        &both,
+        &env.ctx,
+    )
+    .unwrap();
+    let out = env.path("scan.txt");
+    let oo = ocr::OcrOptions { languages: "ara+eng".into(), dpi: 300.0, pages: "".into(), skip_text_pages: false };
+    let r = ocr::scanned_pdf_to_text(&tess, set.tessdata.as_deref(), &both, None, &oo, &out, &env.ctx).unwrap();
+    assert!(r.warnings.iter().all(|w| w.starts_with("handwriting")), "{:?}", r.warnings);
+    let text = std::fs::read_to_string(&out).unwrap();
+    let p1 = text.find("----- Page 1 -----").unwrap();
+    let p2 = text.find("----- Page 2 -----").unwrap();
+    assert!(p1 < p2, "page order");
+    let (en_part, ar_part) = text.split_at(p2);
+    let rec_en = recall(EN, en_part);
+    let rec_ar = recall(AR, ar_part);
+    eprintln!("scanned-pdf-to-text recall EN {rec_en:.2} AR {rec_ar:.2}\nAR text: {ar_part}");
+    assert!(rec_en >= 0.9, "EN recall {rec_en}");
+    assert!(rec_ar >= 0.95, "AR recall {rec_ar}: {ar_part}");
+    // Arabic searchable PDF
+    let out_pdf = env.path("ar-ocr.pdf");
+    let oo = ocr::OcrOptions { languages: "ara".into(), dpi: 300.0, pages: "".into(), skip_text_pages: true };
+    ocr::ocr_pdf(&q, &tess, set.tessdata.as_deref(), &src(&scan_ar), &oo, &out_pdf, &env.ctx).unwrap();
+    let t = labels(&out_pdf, None).join(" ");
+    let found = ["مرحبا", "برنامج", "عربي"].iter().filter(|w| t.contains(*w)).count();
+    eprintln!("Arabic searchable PDF text: {t}");
+    assert!(found >= 2, "Arabic words searchable in the OCR layer: {t}");
+    // unknown language rejected before running
+    let bad = ocr::OcrOptions { languages: "xyz".into(), dpi: 300.0, pages: "".into(), skip_text_pages: true };
+    assert_eq!(
+        ocr::ocr_pdf(&q, &tess, set.tessdata.as_deref(), &src(&scan_ar), &bad, &env.path("x.pdf"), &env.ctx).unwrap_err().code(),
+        "ENGINE_MISSING"
+    );
+}
+
+/// Dates and numbers in Arabic-Indic digits, which Tesseract alone misreads, must be exact
+/// in the text output and in the searchable PDF layer.
+#[test]
+fn arabic_dates_are_exact_with_the_windows_recognizer() {
+    let set = engines();
+    let Some(tess) = set.tesseract.clone() else {
+        eprintln!("SKIPPED (engine missing): Tesseract");
+        return;
+    };
+    if !set.tesseract_languages().contains(&"ara".to_string()) || !pdf_engine::winocr::is_available("ar") {
+        eprintln!("SKIPPED (engine missing): Arabic recognizers");
+        return;
+    }
+    let env = Env::new();
+    let text = "مكتبة المدينة العامة\nالتاريخ ٢٠٢٤/٠٥/١٧\nمواعيد الدوام من الساعة ٠٨٣٠ حتى الساعة ١٤٠٠\nعدد الكتب ٦٣٩٥";
+    let (scan, img) = make_scan(&env, "dates", text);
+    let out = env.path("dates.txt");
+    ocr::images_to_text(&tess, set.tessdata.as_deref(), &[img], "eng+ara", &out, &env.ctx).unwrap();
+    let got = std::fs::read_to_string(&out).unwrap();
+    eprintln!("{got}");
+    for w in ["٢٠٢٤/٠٥/١٧", "٠٨٣٠", "١٤٠٠"] {
+        assert!(got.contains(w), "{w} missing in: {got}");
+    }
+    // A number that cannot be read must be marked, never guessed.
+    assert!(got.contains("الكتب ٦٣٩٥") || got.contains("الكتب [?]"), "{got}");
+    assert!(recall(text, &got) >= 0.9, "{got}");
+    let pdf = env.path("dates.pdf");
+    let oo = ocr::OcrOptions { languages: "eng+ara".into(), dpi: 200.0, pages: "".into(), skip_text_pages: true };
+    let q = qpdf();
+    ocr::ocr_pdf(&q, &tess, set.tessdata.as_deref(), &src(&scan), &oo, &pdf, &env.ctx).unwrap();
+    verify_pdf(&q, &pdf, None, Some(1), &env.ctx).unwrap();
+    let layer = labels(&pdf, None).join("\n");
+    eprintln!("layer: {layer}");
+    assert!(recall(text, &layer) >= 0.9, "{layer}");
+    assert!(layer.contains("٢٠٢٤/٠٥/١٧") && layer.contains("٠٨٣٠"), "{layer}");
+}
+
+#[test]
+fn image_to_text_with_exif_handling() {
+    let set = engines();
+    let Some(tess) = set.tesseract.clone() else {
+        eprintln!("SKIPPED (engine missing): Tesseract");
+        return;
+    };
+    let env = Env::new();
+    let (_, img) = make_scan(&env, "img", EN);
+    let out = env.path("img.txt");
+    ocr::images_to_text(&tess, set.tessdata.as_deref(), &[img], "eng", &out, &env.ctx).unwrap();
+    let text = std::fs::read_to_string(&out).unwrap();
+    let rc = recall(EN, &text);
+    eprintln!("image-to-text recall {rc:.2}");
+    assert!(rc >= 0.9, "{text}");
+}
+
+fn write_zip(path: &Path, files: &[(&str, &str)]) {
+    let f = std::fs::File::create(path).unwrap();
+    let mut z = zip::ZipWriter::new(f);
+    let opt = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    for (name, body) in files {
+        z.start_file(*name, opt).unwrap();
+        z.write_all(body.as_bytes()).unwrap();
+    }
+    z.finish().unwrap();
+}
+
+#[test]
+fn office_documents_convert_with_libreoffice() {
+    let set = engines();
+    let Some(so) = set.soffice.clone() else {
+        eprintln!("SKIPPED (engine missing): LibreOffice");
+        return;
+    };
+    let env = Env::new();
+    let q = qpdf();
+    // RTF
+    let rtf = env.write("doc.rtf", br"{\rtf1\ansi{\fonttbl\f0\fswiss Helvetica;}\f0\pard Office fixture text.\par}");
+    let out = env.path("rtf.pdf");
+    office::office_to_pdf(&so, &rtf, &out, &env.ctx).unwrap();
+    verify_pdf(&q, &out, None, Some(1), &env.ctx).unwrap();
+    assert!(labels(&out, None)[0].contains("Office fixture text."));
+    // DOCX with two pages (explicit page break) and Arabic text
+    let docx = env.path("sample.docx");
+    write_zip(
+        &docx,
+        &[
+            (
+                "[Content_Types].xml",
+                r#"<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>"#,
+            ),
+            (
+                "_rels/.rels",
+                r#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#,
+            ),
+            (
+                "word/document.xml",
+                r#"<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>First page of the Word fixture</w:t></w:r></w:p><w:p><w:r><w:br w:type="page"/></w:r></w:p><w:p><w:pPr><w:bidi/></w:pPr><w:r><w:rPr><w:rtl/></w:rPr><w:t>الصفحة الثانية</w:t></w:r></w:p></w:body></w:document>"#,
+            ),
+        ],
+    );
+    let out = env.path("docx.pdf");
+    office::office_to_pdf(&so, &docx, &out, &env.ctx).unwrap();
+    verify_pdf(&q, &out, None, Some(2), &env.ctx).unwrap();
+    let t = labels(&out, None);
+    assert!(t[0].contains("First page of the Word fixture"), "{t:?}");
+    assert!(t[1].contains("الصفحة") || t[1].contains("ةحفصلا"), "Arabic on page 2: {t:?}");
+    // XLSX with known cell values
+    let xlsx = env.path("sample.xlsx");
+    write_zip(
+        &xlsx,
+        &[
+            (
+                "[Content_Types].xml",
+                r#"<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>"#,
+            ),
+            (
+                "_rels/.rels",
+                r#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>"#,
+            ),
+            (
+                "xl/workbook.xml",
+                r#"<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Data" sheetId="1" r:id="rId1"/></sheets></workbook>"#,
+            ),
+            (
+                "xl/_rels/workbook.xml.rels",
+                r#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>"#,
+            ),
+            (
+                "xl/worksheets/sheet1.xml",
+                r#"<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Item</t></is></c><c r="B1" t="inlineStr"><is><t>Amount</t></is></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>Widget</t></is></c><c r="B2"><v>1234</v></c></row><row r="3"><c r="A3" t="inlineStr"><is><t>Total</t></is></c><c r="B3"><f>B2*2</f><v>2468</v></c></row></sheetData></worksheet>"#,
+            ),
+        ],
+    );
+    let out = env.path("xlsx.pdf");
+    office::office_to_pdf(&so, &xlsx, &out, &env.ctx).unwrap();
+    verify_pdf(&q, &out, None, None, &env.ctx).unwrap();
+    let t = labels(&out, None).join("\n");
+    for v in ["Item", "Amount", "Widget", "1234", "Total", "2468"] {
+        assert!(t.contains(v), "missing {v} in {t}");
+    }
+    // Original untouched, no lock files next to it, unsupported extension rejected.
+    assert!(!env.dir.path().join(".~lock.sample.docx#").exists());
+    let csv = env.write("x.csv", b"a,b");
+    assert_eq!(office::office_to_pdf(&so, &csv, &env.path("c.pdf"), &env.ctx).unwrap_err().code(), "UNSUPPORTED_FORMAT");
+}

@@ -1,0 +1,815 @@
+{
+  "app": {
+    "name": "PDF Studio",
+    "tagline": "Offline PDF toolkit",
+    "privacy": "Everything runs on this computer. Your files are never uploaded."
+  },
+  "nav": {
+    "home": "Home",
+    "allTools": "All tools",
+    "viewer": "PDF viewer",
+    "jobs": "Jobs",
+    "history": "History",
+    "settings": "Settings",
+    "engines": "Engines",
+    "about": "About",
+    "back": "Back",
+    "skipToContent": "Skip to content"
+  },
+  "categories": {
+    "organize": "Organize",
+    "convert": "Convert",
+    "optimize": "Optimize & repair",
+    "edit": "Edit",
+    "security": "Security",
+    "ocr": "OCR"
+  },
+  "tools": {
+    "merge-pdf": {
+      "name": "Merge PDF",
+      "description": "Combine several PDFs into one, in the order you choose."
+    },
+    "split-pdf": {
+      "name": "Split PDF",
+      "description": "Split a PDF into single pages, fixed intervals or custom ranges."
+    },
+    "organize-pdf": {
+      "name": "Organize pages",
+      "description": "Reorder, rotate, duplicate, delete and insert pages visually."
+    },
+    "remove-pages": {
+      "name": "Remove pages",
+      "description": "Delete selected pages from a PDF."
+    },
+    "extract-pages": {
+      "name": "Extract pages",
+      "description": "Save selected pages as a new PDF or as separate files."
+    },
+    "rotate-pdf": {
+      "name": "Rotate PDF",
+      "description": "Rotate all or selected pages by 90, 180 or 270 degrees."
+    },
+    "duplicate-pages": {
+      "name": "Duplicate pages",
+      "description": "Repeat selected pages at a chosen position."
+    },
+    "reverse-pages": {
+      "name": "Reverse pages",
+      "description": "Reverse the order of all pages or a range."
+    },
+    "insert-pages": {
+      "name": "Insert pages",
+      "description": "Insert blank pages or pages from another PDF."
+    },
+    "word-to-pdf": {
+      "name": "Word to PDF",
+      "description": "Convert DOC, DOCX, ODT and RTF documents with LibreOffice."
+    },
+    "excel-to-pdf": {
+      "name": "Excel to PDF",
+      "description": "Convert XLS, XLSX and ODS spreadsheets with LibreOffice."
+    },
+    "powerpoint-to-pdf": {
+      "name": "PowerPoint to PDF",
+      "description": "Convert PPT, PPTX and ODP presentations with LibreOffice."
+    },
+    "images-to-pdf": {
+      "name": "Images to PDF",
+      "description": "Turn JPG, PNG, WEBP or TIFF images into a PDF."
+    },
+    "html-to-pdf": {
+      "name": "HTML to PDF",
+      "description": "Print a local HTML file or pasted HTML to PDF, fully offline."
+    },
+    "text-to-pdf": {
+      "name": "Text to PDF",
+      "description": "Create a PDF from UTF-8 text, including Arabic."
+    },
+    "pdf-to-images": {
+      "name": "PDF to images",
+      "description": "Render pages as PNG, JPG, WEBP or TIFF images."
+    },
+    "pdf-to-text": {
+      "name": "PDF to text",
+      "description": "Extract the text of a PDF to a UTF-8 file."
+    },
+    "extract-images": {
+      "name": "Extract images",
+      "description": "Save the images embedded in a PDF."
+    },
+    "pdf-to-word": {
+      "name": "PDF to Word",
+      "description": "Editable DOCX: paragraphs, headings, tables and pictures."
+    },
+    "pdf-to-excel": {
+      "name": "PDF to Excel",
+      "description": "Detected tables to an editable XLSX."
+    },
+    "pdf-to-powerpoint": {
+      "name": "PDF to PowerPoint",
+      "description": "One slide per page with editable text."
+    },
+    "compress-pdf": {
+      "name": "Compress PDF",
+      "description": "Make a PDF smaller, losslessly or by recompressing images."
+    },
+    "repair-pdf": {
+      "name": "Repair PDF",
+      "description": "Try to recover a damaged PDF."
+    },
+    "flatten-pdf": {
+      "name": "Flatten PDF",
+      "description": "Merge form fields and annotations into the page content."
+    },
+    "pdf-to-pdfa": {
+      "name": "PDF to PDF/A",
+      "description": "Archive-ready PDF/A-2b, verified by veraPDF."
+    },
+    "edit-pdf": {
+      "name": "Edit PDF",
+      "description": "Add text, images, shapes, drawings, highlights and comments."
+    },
+    "watermark-pdf": {
+      "name": "Watermark",
+      "description": "Stamp text or an image over your pages."
+    },
+    "page-numbers": {
+      "name": "Page numbers",
+      "description": "Add page numbers with your own format and position."
+    },
+    "crop-pdf": {
+      "name": "Crop PDF",
+      "description": "Trim the visible area of pages."
+    },
+    "header-footer": {
+      "name": "Header & footer",
+      "description": "Add headers and footers with page, date and file variables."
+    },
+    "edit-metadata": {
+      "name": "Edit metadata",
+      "description": "Change the title, author, subject and keywords."
+    },
+    "sign-pdf": {
+      "name": "Sign PDF",
+      "description": "Draw, type or import a visual signature and place it on a page."
+    },
+    "redact-pdf": {
+      "name": "Redact PDF",
+      "description": "Permanently black out text and areas."
+    },
+    "compare-pdf": {
+      "name": "Compare PDFs",
+      "description": "Find inserted, deleted and changed pages between two PDFs."
+    },
+    "fill-pdf-form": {
+      "name": "Fill form",
+      "description": "Fill in AcroForm fields and optionally flatten them."
+    },
+    "edit-original-text": {
+      "name": "Edit original text",
+      "description": "Change the existing text of a PDF."
+    },
+    "protect-pdf": {
+      "name": "Protect PDF",
+      "description": "Encrypt with AES-256 and a password."
+    },
+    "unlock-pdf": {
+      "name": "Unlock PDF",
+      "description": "Remove the password from a PDF you are allowed to open."
+    },
+    "pdf-permissions": {
+      "name": "Permissions",
+      "description": "Restrict printing, copying and editing."
+    },
+    "remove-metadata": {
+      "name": "Remove metadata",
+      "description": "Strip document information, XMP and attachments."
+    },
+    "digital-signature": {
+      "name": "Digital signature",
+      "description": "Sign with your certificate (.pfx)."
+    },
+    "verify-signature": {
+      "name": "Verify signature",
+      "description": "Check certificate signatures."
+    },
+    "ocr-pdf": {
+      "name": "OCR PDF",
+      "description": "Make scanned PDFs searchable (English, Arabic)."
+    },
+    "image-to-text": {
+      "name": "Image to text",
+      "description": "Recognize text in images."
+    },
+    "scanned-pdf-to-text": {
+      "name": "Scanned PDF to text",
+      "description": "Recognize the text of every page of a scan."
+    }
+  },
+  "availability": {
+    "available": "Available",
+    "unavailable": "Unavailable",
+    "qpdfMissing": "The bundled QPDF engine was not found. Reinstall PDF Studio.",
+    "pdfiumMissing": "The bundled PDFium engine could not be loaded. Reinstall PDF Studio.",
+    "tesseractMissing": "Requires Tesseract OCR with language data. See Engines.",
+    "libreofficeMissing": "Requires LibreOffice. Install it, then refresh Engines.",
+    "htmlRendererMissing": "Requires Microsoft Edge (part of Windows).",
+    "pdfaValidator": "Not available: install veraPDF (with a Java 11+ runtime). Every PDF/A result is checked by veraPDF before it is saved."
+  },
+  "home": {
+    "searchPlaceholder": "Search tools…",
+    "favorites": "Favorites",
+    "noFavorites": "Mark tools with the star to keep them here.",
+    "popular": "Popular tools",
+    "recent": "Recent files",
+    "recentOff": "Recent files are off. You can enable them in Settings.",
+    "openViewer": "Open a PDF"
+  },
+  "common": {
+    "addFiles": "Add files",
+    "addFile": "Choose file",
+    "remove": "Remove",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "clear": "Clear",
+    "cancel": "Cancel",
+    "close": "Close",
+    "save": "Save",
+    "saveAs": "Save as…",
+    "apply": "Apply",
+    "run": "Start",
+    "retry": "Retry",
+    "open": "Open",
+    "openFolder": "Show in folder",
+    "openInViewer": "Open in viewer",
+    "chooseOutput": "Choose where to save",
+    "chooseFolder": "Choose output folder",
+    "outputFile": "Output file",
+    "outputFolder": "Output folder",
+    "pages": "pages",
+    "page": "Page",
+    "of": "of",
+    "loading": "Loading…",
+    "none": "None",
+    "yes": "Yes",
+    "no": "No",
+    "favorite": "Add to favorites",
+    "unfavorite": "Remove from favorites",
+    "dropHere": "Drop files here or click to choose",
+    "dropHint": "Files are processed locally. Originals are never changed.",
+    "encrypted": "Password protected",
+    "signed": "Signed",
+    "password": "Password",
+    "unlock": "Unlock",
+    "settingsWillApply": "These settings will be applied",
+    "undo": "Undo",
+    "redo": "Redo",
+    "delete": "Delete",
+    "select": "Select",
+    "reset": "Reset",
+    "copy": "Copy",
+    "copied": "Copied",
+    "previous": "Previous",
+    "next": "Next",
+    "refresh": "Refresh",
+    "notSet": "Not set",
+    "change": "Change",
+    "bytes": "{n} bytes",
+    "kb": "{n} KB",
+    "mb": "{n} MB"
+  },
+  "fields": {
+    "pages": "Pages",
+    "pagesHint": "e.g. 1-3, 5, 8-  (empty = all pages)",
+    "pagesToRemove": "Pages to remove",
+    "pagesToExtract": "Pages to extract",
+    "pagesToDuplicate": "Pages to duplicate",
+    "pagesToReverse": "Range to reverse (empty = all)",
+    "pageRangeFor": "Pages from this file",
+    "splitMode": "Split by",
+    "splitEveryPage": "Every page",
+    "splitInterval": "Fixed number of pages",
+    "splitRanges": "Custom ranges",
+    "pagesPerFile": "Pages per file",
+    "rangesList": "Ranges (separate files with ;)",
+    "rangesListHint": "1-3; 4-6; 7-",
+    "separateFiles": "Save each page as a separate file",
+    "rotation": "Rotation",
+    "rotate90": "90° clockwise",
+    "rotate180": "180°",
+    "rotate270": "90° counter-clockwise",
+    "copies": "Copies",
+    "position": "Position",
+    "posAfterEach": "After each original page",
+    "posEnd": "At the end",
+    "posStart": "At the beginning",
+    "posAfterPage": "After page…",
+    "afterPage": "After page",
+    "insertWhat": "Insert",
+    "blankPages": "Blank pages",
+    "pagesFromPdf": "Pages from another PDF",
+    "blankCount": "Number of blank pages",
+    "pageSize": "Page size",
+    "sizeA4": "A4",
+    "sizeLetter": "Letter",
+    "sizeA4Landscape": "A4 landscape",
+    "sizeLetterLandscape": "Letter landscape",
+    "sizeImage": "Same as image",
+    "otherPdf": "PDF to insert",
+    "otherPages": "Pages from that PDF (empty = all)",
+    "orientation": "Orientation",
+    "orientAuto": "Automatic",
+    "orientPortrait": "Portrait",
+    "orientLandscape": "Landscape",
+    "marginPt": "Margin (pt)",
+    "marginMm": "Margin (mm)",
+    "fit": "Image fit",
+    "fitContain": "Fit inside page",
+    "fitCover": "Fill page (crop)",
+    "pasteHtml": "HTML (optional — otherwise choose a file)",
+    "pasteHtmlHint": "<h1>Hello</h1>",
+    "landscape": "Landscape",
+    "fontSize": "Font size",
+    "imageFormat": "Image format",
+    "fmtPng": "PNG",
+    "fmtJpeg": "JPG",
+    "fmtWebp": "WEBP (lossless)",
+    "fmtTiff": "TIFF",
+    "dpi": "Resolution (DPI)",
+    "jpegQuality": "JPG quality",
+    "transparent": "Transparent background",
+    "pageSeparator": "Page separator ({n} = page number)",
+    "compression": "Compression",
+    "compLossless": "Lossless (content unchanged)",
+    "compBalanced": "Balanced (images ~200 DPI)",
+    "compStrong": "Strong (images ~150 DPI)",
+    "compMaximum": "Maximum (images ~100 DPI)",
+    "watermarkType": "Watermark",
+    "wmText": "Text",
+    "wmImage": "Image",
+    "text": "Text",
+    "color": "Color",
+    "image": "Image",
+    "scalePercent": "Width (% of page)",
+    "opacityPercent": "Opacity (%)",
+    "angle": "Angle (degrees)",
+    "placement": "Position",
+    "numberFormat": "Format ({n} = number, {total} = last number)",
+    "startNumber": "First number",
+    "headerLeft": "Header left",
+    "headerCenter": "Header center",
+    "headerRight": "Header right",
+    "footerLeft": "Footer left",
+    "footerCenter": "Footer center",
+    "footerRight": "Footer right",
+    "variablesHint": "{page} {total} {date} {file}",
+    "meta": {
+      "title": "Title",
+      "author": "Author",
+      "subject": "Subject",
+      "keywords": "Keywords",
+      "creator": "Creator",
+      "producer": "Producer"
+    },
+    "metaHint": "Leave a field empty to remove it.",
+    "openPassword": "Password to open",
+    "confirmPassword": "Confirm password",
+    "ownerPasswordOptional": "Owner password (optional)",
+    "ownerPassword": "Owner password",
+    "allowedActions": "Allowed actions",
+    "perm": {
+      "print": "Printing",
+      "modify": "Editing",
+      "extract": "Copying text and images",
+      "annotate": "Comments",
+      "fillForms": "Filling forms",
+      "assemble": "Assembling pages"
+    },
+    "rmInfo": "Document information (title, author…)",
+    "rmXmp": "XMP metadata",
+    "rmAttachments": "Embedded attachments",
+    "rmAuthors": "Comment author names",
+    "ocrLanguages": "Languages (Tesseract codes, e.g. eng+ara)",
+    "skipTextPages": "Skip pages that already have text",
+    "placements": {
+      "top-left": "Top left",
+      "top-center": "Top center",
+      "top-right": "Top right",
+      "middle-left": "Middle left",
+      "center": "Center",
+      "middle-right": "Middle right",
+      "bottom-left": "Bottom left",
+      "bottom-center": "Bottom center",
+      "bottom-right": "Bottom right"
+    },
+    "certificate": "Certificate (.pfx / .p12)",
+    "chooseCertificate": "Choose certificate",
+    "certificateHint": "A PKCS#12 file containing your certificate and private key. It is opened in memory only and is not added to Windows.",
+    "certificatePassword": "Certificate password",
+    "signReason": "Reason",
+    "signLocation": "Location",
+    "signContact": "Contact",
+    "includeImages": "Include pictures",
+    "excelContent": "Content",
+    "excelTables": "Detected tables only",
+    "excelTablesAndText": "Tables and text",
+    "sheetMode": "Sheets",
+    "sheetPerTable": "One sheet per table",
+    "sheetPerPage": "One sheet per page",
+    "pptMode": "Slides",
+    "pptEditable": "Editable text over the page background",
+    "pptImageOnly": "Image only (not editable)"
+  },
+  "validation": {
+    "required": "This field is required.",
+    "passwordShort": "Use at least 4 characters.",
+    "passwordMismatch": "The passwords do not match.",
+    "invalidRange": "Use page numbers and ranges such as 1-3, 5.",
+    "needInputs": "Add at least {n} file(s).",
+    "needOutput": "Choose where to save the result.",
+    "needImage": "Choose an image.",
+    "needPdf": "Choose a PDF.",
+    "needCertificate": "Choose a certificate file."
+  },
+  "warnings": {
+    "signed": "This document is digitally signed. Changing it will invalidate the signature.",
+    "encryptedOutput": "The result will not be password protected.",
+    "flatten": "Form fields and comments will stop being interactive.",
+    "visualSignature": "This adds a visual signature only. It is not a certificate-based digital signature.",
+    "redact": "Redaction converts every page to an image: text will no longer be selectable or searchable, and links, forms and bookmarks are removed. This cannot be undone in the output.",
+    "permissions": "PDF permissions are honoured by compliant readers only; they are not strong copy protection.",
+    "xfa": "This form uses XFA, which is not supported. Only AcroForm fields can be filled.",
+    "crop": "Cropping hides content outside the area; it does not remove it.",
+    "digitalSignature": "The signature is added as an incremental update, so existing signatures stay valid. Any later change made with another tool will invalidate it. No trusted timestamp is added (offline): the signing time comes from this computer's clock.",
+    "pdfToOffice": "The layout is rebuilt approximately: check the result. Pages without a text layer (scans) are not turned into editable text — run OCR PDF first.",
+    "pdfToExcel": "Tables are detected from ruling lines and text alignment. Numbers become numeric cells; nothing is ever turned into a formula.",
+    "pdfa": "Converts to PDF/A-2b for long-term archiving. Scripts, multimedia, attachments and annotations PDF/A does not allow are removed; missing standard fonts are embedded from this computer. The result is saved only if the independent validator veraPDF confirms it is PDF/A-2b.",
+    "editOriginalText": "Changes the real text of the PDF (the old text is removed, not covered). Characters the original font does not contain are drawn with PDF Studio's font. Digital signatures on the document become invalid."
+  },
+  "jobs": {
+    "created": "Preparing…",
+    "validating": "Checking files…",
+    "queued": "Waiting for a free slot…",
+    "running": "Processing…",
+    "verifying": "Verifying the result…",
+    "committing": "Saving…",
+    "completed": "Done",
+    "failed": "Failed",
+    "cancelled": "Cancelled",
+    "cancel": "Cancel",
+    "cancelRequested": "Cancelling…",
+    "units": "{done} of {total}",
+    "noJobs": "No jobs in this session yet.",
+    "warnings": "Warnings",
+    "outputs": "Saved files",
+    "partialOutputs": "These files were saved before the error:",
+    "sizeReport": "{before} → {after}",
+    "imagesRecompressed": "{n} image(s) recompressed",
+    "reconstructReport": "{paragraphs} paragraph(s), {tables} table(s), {images} picture(s)",
+    "sheets": "{n} sheet(s)",
+    "slides": "{n} slide(s)"
+  },
+  "errors": {
+    "internal": "Something went wrong.",
+    "invalidInput": "Some options are not valid.",
+    "invalidRequest": "The request was not valid.",
+    "invalidPageRange": "The page selection is not valid.",
+    "fileNotFound": "The file was not found.",
+    "accessDenied": "Access to the file was denied.",
+    "fileAccessDenied": "Access to the file was denied.",
+    "fileChanged": "The file changed after you selected it. Select it again.",
+    "grantExpired": "The file selection expired. Select the file again.",
+    "wrongGrant": "This file cannot be used here.",
+    "unsupportedFormat": "This file format is not supported.",
+    "passwordRequired": "This document needs a password.",
+    "invalidPassword": "The password is not correct.",
+    "engineMissing": "A required engine is not installed.",
+    "engineIncompatible": "An engine is not compatible.",
+    "engineTimeout": "The engine took too long and was stopped.",
+    "engineFailed": "The engine could not process this file.",
+    "diskFull": "There is not enough disk space.",
+    "outputExists": "A file with this name already exists.",
+    "outputInvalid": "The result failed verification and was not saved.",
+    "outputIsInput": "The output cannot replace an input file.",
+    "noOutput": "No output was produced.",
+    "resourceLimit": "The file exceeds a safety limit.",
+    "cancelled": "The job was cancelled.",
+    "unknownJob": "Unknown job.",
+    "jobNotCompleted": "The job is not completed.",
+    "unknownOutput": "Unknown output.",
+    "nothingToSave": "There are no changes to save.",
+    "invalidImage": "The image could not be read.",
+    "notAFile": "Please choose a file.",
+    "notAFolder": "Please choose a folder.",
+    "invalidName": "The file name is not valid.",
+    "wrongEngineFile": "That is not the expected program file.",
+    "interrupted": "Interrupted when the app closed.",
+    "notInTauri": "This action needs the desktop app.",
+    "signEncrypted": "Password-protected PDFs cannot be signed yet. Remove the protection with Unlock PDF first.",
+    "installRunning": "Another engine installation is in progress."
+  },
+  "viewer": {
+    "title": "PDF viewer",
+    "open": "Open PDF",
+    "noDocument": "Open a PDF to view it here.",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "fitWidth": "Fit width",
+    "fitPage": "Fit page",
+    "rotateView": "Rotate view",
+    "search": "Search in document",
+    "searchResults": "{n} matches",
+    "thumbnails": "Pages",
+    "outline": "Outline",
+    "noOutline": "This document has no outline.",
+    "print": "Print",
+    "saveCopy": "Save a copy",
+    "closeTab": "Close tab",
+    "passwordTitle": "Password required",
+    "passwordPrompt": "Enter the password for {name}.",
+    "externalLink": "Open this external link in your browser?\n{url}",
+    "pageLabel": "Page {n}"
+  },
+  "editor": {
+    "select": "Select",
+    "text": "Text",
+    "image": "Image",
+    "rect": "Rectangle",
+    "ellipse": "Ellipse",
+    "line": "Line",
+    "draw": "Freehand",
+    "highlight": "Highlight",
+    "note": "Comment",
+    "properties": "Properties",
+    "noSelection": "Select an object or pick a tool and click on the page.",
+    "enterText": "Type text…",
+    "noteText": "Comment text",
+    "stroke": "Stroke",
+    "fill": "Fill",
+    "noFill": "No fill",
+    "strokeWidth": "Line width",
+    "opacity": "Opacity",
+    "fontSize": "Font size",
+    "rotation": "Rotation",
+    "objects": "{n} object(s)",
+    "unsaved": "Unsaved changes"
+  },
+  "organizer": {
+    "hint": "Drag pages to reorder. Use the buttons to rotate, duplicate or delete. Shift/Ctrl-click selects several pages.",
+    "addDocument": "Add pages from PDF",
+    "addBlank": "Insert blank page",
+    "rotateLeft": "Rotate left",
+    "rotateRight": "Rotate right",
+    "duplicate": "Duplicate",
+    "selected": "{n} selected",
+    "empty": "The result would contain no pages.",
+    "moveLeft": "Move earlier",
+    "moveRight": "Move later",
+    "blank": "Blank"
+  },
+  "sign": {
+    "draw": "Draw",
+    "type": "Type",
+    "import": "Import image",
+    "clear": "Clear",
+    "typedName": "Your name",
+    "placeHint": "Drag on the page to place the signature.",
+    "page": "Page"
+  },
+  "redact": {
+    "areasHint": "Drag on the page to mark areas to black out.",
+    "terms": "Also redact this text (one per line)",
+    "areas": "{n} marked area(s)",
+    "resolution": "Output resolution (DPI)"
+  },
+  "crop": {
+    "hint": "Drag on the page to choose the visible area.",
+    "applyTo": "Apply to pages (empty = all)",
+    "resetCrop": "Remove crop (show full page)"
+  },
+  "form": {
+    "noFields": "This PDF has no fillable form fields.",
+    "flatten": "Flatten after filling",
+    "readOnly": "read-only",
+    "unsupported": "This field type cannot be filled."
+  },
+  "compare": {
+    "first": "First PDF",
+    "second": "Second PDF",
+    "compare": "Compare",
+    "same": "Same",
+    "changed": "Changed",
+    "inserted": "Inserted",
+    "deleted": "Deleted",
+    "summary": "{changed} changed, {inserted} inserted, {deleted} deleted",
+    "added": "Added words",
+    "removed": "Removed words",
+    "limitations": "Comparison uses extracted text and a low-resolution visual check. Moved content within a page is reported as changed; text in images is not compared.",
+    "similarity": "Text similarity {n}%",
+    "visual": "Visual difference {n}%"
+  },
+  "history": {
+    "title": "History",
+    "off": "History is off. Turn it on in Settings to keep a list of completed jobs. No file contents or passwords are ever stored.",
+    "empty": "No history yet.",
+    "clear": "Clear history",
+    "cleared": "History cleared",
+    "missing": "File no longer exists",
+    "search": "Filter history…"
+  },
+  "settings": {
+    "title": "Settings",
+    "language": "Language",
+    "appearance": "Appearance",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "themeSystem": "System",
+    "reducedMotion": "Reduce motion",
+    "output": "Output",
+    "defaultFolder": "Default output folder",
+    "collision": "When a file already exists",
+    "collisionRename": "Add a number to the new name",
+    "collisionAsk": "Fail and let me choose another name",
+    "privacy": "Privacy",
+    "history": "Keep job history",
+    "recent": "Remember recent files",
+    "clearRecent": "Clear recent files",
+    "clearCache": "Clear cache",
+    "cacheCleared": "Cache cleared",
+    "performance": "Performance",
+    "concurrency": "Jobs at the same time (applies after restart)",
+    "ocr": "OCR",
+    "ocrLanguages": "Default OCR languages",
+    "ocrDpi": "Default OCR resolution",
+    "saved": "Settings saved",
+    "erasureNote": "Clearing removes the records from the database; it does not securely wipe the disk.",
+    "themePink": "Pink",
+    "themeBlue": "Blue"
+  },
+  "engines": {
+    "title": "Engines",
+    "intro": "PDF Studio uses these local engines. Optional engines can be installed for your Windows user with the Install button: nothing is downloaded until you confirm.",
+    "status": {
+      "available": "Available",
+      "missing": "Not installed",
+      "incompatible": "Incompatible",
+      "failed": "Failed",
+      "disabled_by_license": "Disabled (license review)"
+    },
+    "bundled": "Bundled",
+    "external": "External",
+    "license": "License",
+    "version": "Version",
+    "location": "Location",
+    "choose": "Choose program…",
+    "installHelp": {
+      "tesseract": "Click Install to add Tesseract OCR 5.4 with English and Arabic language data (about 56 MB download). Or install it yourself (winget install UB-Mannheim.TesseractOCR) and refresh.",
+      "libreoffice": "Click Install to add LibreOffice 26.8 for your user (about 376 MB download, 1.7 GB free space needed). Or install it yourself and refresh.",
+      "verapdf": "Click Install to add the veraPDF validator (and a Java runtime if none is found, about 82 MB download in total). It is needed for PDF/A conversion.",
+      "ghostscript": "Ghostscript is not integrated pending a license review."
+    },
+    "install": {
+      "button": "Install",
+      "start": "Download and install",
+      "confirmTitle": "Install {name}?",
+      "confirmText": "PDF Studio will download these files from the official sources, check them and install them for your Windows user only.",
+      "download": "Download",
+      "disk": "Disk space needed",
+      "folder": "Install folder",
+      "verified": "Each file must match its published SHA-256 checksum, otherwise nothing is installed. Nothing is changed for other users, and PATH is not modified.",
+      "uacHint": "Windows may ask for permission to run the installer. Choose Yes to continue.",
+      "starting": "Starting…",
+      "phase": {
+        "download": "Downloading {item}",
+        "verify": "Checking {item}",
+        "extract": "Unpacking {item}",
+        "install": "Installing…",
+        "languages": "Adding language data {item}",
+        "finish": "Finishing…"
+      },
+      "done": "{name} is installed",
+      "cancelled": "Installation cancelled"
+    },
+    "remove": {
+      "button": "Remove",
+      "confirmTitle": "Remove {name}?",
+      "confirmText": "The folder {folder} that PDF Studio installed will be deleted.",
+      "running": "Removing…",
+      "done": "{name} was removed"
+    }
+  },
+  "about": {
+    "title": "About",
+    "version": "Version",
+    "platform": "Platform",
+    "data": "Data folder",
+    "licenses": "Open-source licenses",
+    "licensesText": "PDF Studio is built with Tauri, Vue, QPDF, PDFium, lopdf, printpdf, image-rs, rustybuzz, PDF.js and the Noto fonts. See THIRD_PARTY_NOTICES.md in the installation folder for full license texts.",
+    "noAccount": "No account, subscription, tracking or advertising."
+  },
+  "signatures": {
+    "verify": "Check signatures",
+    "count": "{n} signature(s) found",
+    "none": "This PDF has no certificate signatures.",
+    "limitations": "Checked on this computer only: certificates are compared with the roots trusted by Windows, revocation (CRL/OCSP) is not checked and timestamps are not validated.",
+    "unknown": "Unknown",
+    "unknownSigner": "Unknown signer",
+    "integrity": "Document integrity",
+    "chain": "Signer identity",
+    "validity": "Certificate validity",
+    "time": "Signing time",
+    "claimed": "claimed by the signer, not proven",
+    "timestamp": "Timestamp",
+    "revocation": "Revocation",
+    "revocationNotChecked": "Not checked (offline)",
+    "algorithm": "Algorithm",
+    "issuer": "Issuer",
+    "changesAfter": "The file was changed after this signature (later revisions are not analysed).",
+    "expiredNow": "The certificate has expired since signing.",
+    "overall": {
+      "valid": "Valid",
+      "intactUnverifiedIdentity": "Signer not verified",
+      "invalid": "Invalid",
+      "unsupported": "Cannot check"
+    },
+    "overallHelp": {
+      "valid": "The signed content is unchanged and the certificate chains to a root trusted by Windows.",
+      "intactUnverifiedIdentity": "The signed content is unchanged, but the signer's identity could not be confirmed.",
+      "invalid": "The signed content was changed or the signature does not match.",
+      "unsupported": "This signature uses a format this version cannot check."
+    },
+    "kind": {
+      "approval": "Approval signature",
+      "certification": "Certification signature",
+      "documentTimestamp": "Document timestamp"
+    },
+    "integrityStatus": {
+      "intact": "Unchanged since signing",
+      "modified": "Changed after signing",
+      "badSignature": "Signature does not match",
+      "malformed": "Damaged signature data",
+      "unsupported": "Not checked"
+    },
+    "chainStatus": {
+      "trusted": "Trusted by Windows",
+      "untrusted": "Not trusted (unknown or self-signed root)",
+      "incomplete": "Issuer certificate missing",
+      "invalid": "Certificate chain invalid",
+      "notChecked": "Not checked"
+    },
+    "validityStatus": {
+      "valid": "Valid at signing time",
+      "expired": "Expired at signing time",
+      "notYetValid": "Not yet valid at signing time",
+      "notChecked": "Not checked"
+    },
+    "timestampStatus": {
+      "none": "None",
+      "presentNotVerified": "Present, not validated"
+    },
+    "problem": {
+      "weakAlgorithm": "Weak algorithm (SHA-1 or an RSA key shorter than 2048 bits).",
+      "keyUsage": "The certificate is not intended for signing.",
+      "byteRange": "The signed byte range is invalid.",
+      "subFilterNotSupported": "This signature format is not supported.",
+      "timestampNotSupported": "Document timestamps are not validated in this version.",
+      "algorithmNotSupported": "This signature algorithm is not supported.",
+      "multipleSigners": "Signatures with several signers are not supported.",
+      "signerCertificateMissing": "The signer's certificate is not included.",
+      "messageDigestMissing": "The signature has no message digest.",
+      "malformedCms": "The signature data could not be read.",
+      "chainSignature": "A certificate in the chain is not correctly signed by its issuer or is not a CA.",
+      "other": "Other problem."
+    }
+  },
+  "removePages": {
+    "summary": "{removed} page(s) to remove · {kept} of {total} kept",
+    "hint": "Click the trash icon on a page to remove it. Click again to keep it. You can also type page numbers.",
+    "removePage": "Remove page {n}",
+    "restorePage": "Keep page {n} (undo removal)",
+    "restoreAll": "Keep all pages",
+    "noneMarked": "Mark at least one page to remove.",
+    "rangeHint": "Updates with your clicks, e.g. 2, 5-7"
+  },
+  "textEdit": {
+    "hint": "Click a highlighted text line to change it ({n} editable on this page).",
+    "original": "Original text",
+    "newText": "New text",
+    "apply": "Apply",
+    "revert": "Undo this change",
+    "changes": "Changes ({n})",
+    "removed": "(text removed)",
+    "noEdits": "Change at least one text line.",
+    "editRun": "Edit text: {text}",
+    "fontInfo": "Font: {font}, {size} pt",
+    "fontFallback": "Not in the original font: {chars} — this line will use PDF Studio's font.",
+    "reason": {
+      "invisibleText": "Invisible text (OCR layer) cannot be edited.",
+      "type3Font": "This text uses a Type 3 font, which cannot be edited.",
+      "unsupportedEncoding": "This font uses an encoding that cannot be edited.",
+      "noUnicodeMap": "The characters of this text cannot be identified.",
+      "contentParse": "The content of this page cannot be rewritten safely.",
+      "other": "This text cannot be edited."
+    }
+  }
+}
