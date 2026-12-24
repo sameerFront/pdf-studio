@@ -11,6 +11,9 @@ Run date: 2026-11-28 (signature work re-run 2026-11-29), Windows 11 Home 10.0.26
 | Vitest | 24 passed |
 | Playwright (mocked backend) | 19 passed: 9 app flows and 10 interactive screens (viewer, organizer, crop, visual signature, redact, compare, editor resize, signature stamp, table columns, signature check) |
 | Desktop E2E (`run.mjs`, real app) | 15 passed; new: redaction with selectable text, saved file read back without the redacted word |
+| GitHub run 51483835014 (`windows-latest`) | all 4 jobs green; tests needing LibreOffice, Tesseract or veraPDF are skipped there; the installer was installed, started (window seen in the screenshot) and uninstalled on a separate runner |
+| Update before publishing (`update.mjs`, local server) | tampered and replayed updates refused, genuine 0.7.0 installed |
+| Update after publishing (`update.mjs --live`) | the released 0.6.0 updated itself to 0.7.0 from GitHub and restarted |
 
 What each new feature was checked with: bookmarks and font subsetting by re-reading the files with lopdf, QPDF and PDFium; merged cells by LibreOffice read-back; the stamp by rendering pages rotated 0/90/270°; revocation with a local test authority (good, revoked, no answer).
 
