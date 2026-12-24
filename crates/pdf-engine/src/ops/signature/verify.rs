@@ -6,8 +6,9 @@
 //! * **chain** — the signer certificate chains (signature-checked, CA constraints) to a
 //!   root trusted by Windows (or a test anchor);
 //! * **validity** — every chain certificate was valid at the *claimed* signing time;
-//! * **timestamp** — whether a timestamp token exists (it is not validated);
-//! * **revocation** — never checked: the application is offline.
+//! * **timestamp** — whether a timestamp token covers the signature and who issued it;
+//! * **revocation** — asked online only on request ([`Trust::with_revocation`]) and only
+//!   for chains that end in a trusted root.
 
 use std::sync::OnceLock;
 
@@ -75,14 +76,23 @@ pub enum Validity {
 #[serde(rename_all = "camelCase")]
 pub enum TimestampStatus {
     None,
-    PresentNotVerified,
+    /// Covers this signature and was issued by a trusted timestamp authority.
+    Trusted,
+    /// Covers this signature, but the authority could not be confirmed.
+    Untrusted,
+    /// Damaged, or made for something else.
+    Invalid,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum RevocationStatus {
-    /// Offline application: CRL/OCSP are never fetched.
+    /// Not requested, or the certificate is not trusted anyway.
     NotChecked,
+    Good,
+    Revoked,
+    /// The issuer did not give an answer.
+    Unavailable,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -109,6 +119,8 @@ pub struct SignatureReport {
     pub validity: Validity,
     pub signer_cert_expired_now: bool,
     pub timestamp: TimestampStatus,
+    pub timestamp_time: Option<String>,
+    pub timestamp_authority: Option<String>,
     pub revocation: RevocationStatus,
     pub embedded_revocation_info: bool,
     /// Stable problem codes for the UI (`signatures.problem.<code>`).
@@ -127,14 +139,20 @@ pub struct VerifyReport {
 pub struct Trust {
     pub system: bool,
     pub extra: Vec<Vec<u8>>,
+    /// Contact the certificate issuers to ask whether certificates were revoked.
+    pub revocation: bool,
 }
 
 impl Trust {
     pub fn system() -> Self {
-        Trust { system: true, extra: vec![] }
+        Trust { system: true, extra: vec![], revocation: false }
     }
     pub fn anchors(extra: Vec<Vec<u8>>) -> Self {
-        Trust { system: false, extra }
+        Trust { system: false, extra, revocation: false }
+    }
+    pub fn with_revocation(mut self) -> Self {
+        self.revocation = true;
+        self
     }
     fn roots(&self) -> Vec<&[u8]> {
         let mut v: Vec<&[u8]> = self.extra.iter().map(Vec::as_slice).collect();
@@ -289,6 +307,8 @@ fn empty_report(f: &SigField, kind: &str, sub_filter: String) -> SignatureReport
         validity: Validity::NotChecked,
         signer_cert_expired_now: false,
         timestamp: TimestampStatus::None,
+        timestamp_time: None,
+        timestamp_authority: None,
         revocation: RevocationStatus::NotChecked,
         embedded_revocation_info: false,
         problems: vec![],
@@ -360,7 +380,7 @@ fn check_one(bytes: &[u8], f: &SigField, certification: bool, dss: bool, trust: 
     }
     r.overall = match r.integrity {
         Integrity::Intact => {
-            if r.chain == ChainStatus::Trusted && r.validity == Validity::Valid {
+            if r.chain == ChainStatus::Trusted && r.validity == Validity::Valid && r.revocation != RevocationStatus::Revoked {
                 Overall::Valid
             } else {
                 Overall::IntactUnverifiedIdentity
@@ -542,6 +562,86 @@ fn validity_at(c: &Certificate, t: i64) -> Validity {
     }
 }
 
+/// Follow issuers from `signer` to a trusted root; every signature on the way is checked.
+/// Validity is that of the whole path at time `at`.
+fn build_path<'a>(
+    signer: &'a ParsedCert<'a>,
+    certs: &'a [ParsedCert<'a>],
+    roots: &'a [ParsedCert<'a>],
+    at: i64,
+) -> (ChainStatus, Validity, Vec<&'a ParsedCert<'a>>) {
+    let mut path = vec![signer];
+    let mut validity = validity_at(&signer.cert, at);
+    let status = loop {
+        let cur = *path.last().expect("non-empty path");
+        if roots.iter().any(|a| a.der == cur.der || same_key_and_subject(&a.cert, &cur.cert)) {
+            break ChainStatus::Trusted;
+        }
+        if path.len() > 10 {
+            break ChainStatus::Invalid;
+        }
+        let issuer_name = cur.cert.tbs_certificate.issuer.to_der().ok();
+        let self_signed = cur.cert.tbs_certificate.subject.to_der().ok() == issuer_name;
+        if self_signed {
+            break if verify_cert_sig(cur, &cur.cert) { ChainStatus::Untrusted } else { ChainStatus::Invalid };
+        }
+        let candidates =
+            roots.iter().chain(certs.iter()).filter(|c| c.cert.tbs_certificate.subject.to_der().ok() == issuer_name && c.der != cur.der);
+        let mut next = None;
+        let mut found_name = false;
+        for c in candidates {
+            found_name = true;
+            if verify_cert_sig(cur, &c.cert) {
+                next = Some(c);
+                break;
+            }
+        }
+        match next {
+            None if found_name => break ChainStatus::Invalid,
+            None => break ChainStatus::Incomplete,
+            Some(issuer) => {
+                if !is_ca(&issuer.cert) {
+                    break ChainStatus::Invalid;
+                }
+                let v = validity_at(&issuer.cert, at);
+                if validity == Validity::Valid {
+                    validity = v;
+                }
+                path.push(issuer);
+            }
+        }
+    };
+    (status, validity, path)
+}
+
+/// Timestamp certificates must be dedicated to timestamping.
+fn is_timestamp_cert(c: &Certificate) -> bool {
+    use x509_cert::ext::pkix::ExtendedKeyUsage;
+    let ext = c.tbs_certificate.extensions.as_ref().and_then(|e| e.iter().find(|x| x.extn_id == ObjectIdentifier::new_unwrap("2.5.29.37")));
+    ext.and_then(|e| ExtendedKeyUsage::from_der(e.extn_value.as_bytes()).ok())
+        .is_some_and(|k| k.0.contains(&ObjectIdentifier::new_unwrap("1.3.6.1.5.5.7.3.8")))
+}
+
+#[cfg(windows)]
+fn check_timestamp(token: &[u8], signature: &[u8], roots: &[ParsedCert<'_>], r: &mut SignatureReport) -> Option<i64> {
+    r.timestamp = TimestampStatus::Invalid;
+    let t = super::online::verify_timestamp(token, signature)?;
+    let signer = parse_cert(&t.signer)?;
+    let certs: Vec<ParsedCert<'_>> = t.certs.iter().filter_map(|c| parse_cert(c)).collect();
+    r.timestamp_time = Some(iso_date(t.time));
+    r.timestamp_authority = Some(common_name(&signer.cert.tbs_certificate.subject));
+    let (chain, validity, _) = build_path(&signer, &certs, roots, t.time);
+    let ok = chain == ChainStatus::Trusted && validity == Validity::Valid && is_timestamp_cert(&signer.cert);
+    r.timestamp = if ok { TimestampStatus::Trusted } else { TimestampStatus::Untrusted };
+    ok.then_some(t.time)
+}
+
+#[cfg(not(windows))]
+fn check_timestamp(_: &[u8], _: &[u8], _: &[ParsedCert<'_>], r: &mut SignatureReport) -> Option<i64> {
+    r.timestamp = TimestampStatus::Untrusted;
+    None
+}
+
 fn same_key_and_subject(a: &Certificate, b: &Certificate) -> bool {
     a.tbs_certificate.subject.to_der().ok() == b.tbs_certificate.subject.to_der().ok()
         && a.tbs_certificate.subject_public_key_info.to_der().ok() == b.tbs_certificate.subject_public_key_info.to_der().ok()
@@ -667,66 +767,39 @@ fn check_cms(
         return Ok(());
     }
     r.integrity = Integrity::Intact;
-    if let Some(u) = &si.unsigned_attrs {
-        if u.iter().any(|a| a.oid == OID_TIMESTAMP_TOKEN) {
-            r.timestamp = TimestampStatus::PresentNotVerified;
-        }
-    }
     if !key_usage_ok(&signer.cert) {
         r.problems.push("keyUsage".into());
     }
-    let at = claimed.unwrap_or(now);
+    let roots_der = trust.roots();
+    let roots: Vec<ParsedCert<'_>> = roots_der.iter().filter_map(|d| parse_cert(d)).collect();
+    let token =
+        si.unsigned_attrs.as_ref().and_then(|u| u.iter().find(|a| a.oid == OID_TIMESTAMP_TOKEN)).and_then(|a| a.values.iter().next());
+    let stamped = match token.map(|t| t.to_der()) {
+        Some(Ok(t)) => check_timestamp(&t, si.signature.as_bytes(), &roots, r),
+        Some(Err(_)) => {
+            r.timestamp = TimestampStatus::Invalid;
+            None
+        }
+        None => None,
+    };
+    // A trusted timestamp proves the time; otherwise only the signer's claim is known.
+    let at = stamped.or(claimed).unwrap_or(now);
     r.claimed_signing_time = claimed.map(iso_date);
     r.signer_cert_expired_now = validity_at(&signer.cert, now) == Validity::Expired;
 
-    // ── chain building
-    let roots_der = trust.roots();
-    let roots: Vec<ParsedCert<'_>> = roots_der.iter().filter_map(|d| parse_cert(d)).collect();
-    let mut path: Vec<&ParsedCert<'_>> = vec![signer];
-    let mut validity = validity_at(&signer.cert, at);
-    r.chain = loop {
-        let cur = *path.last().expect("non-empty path");
-        if roots.iter().any(|a| a.der == cur.der || same_key_and_subject(&a.cert, &cur.cert)) {
-            break ChainStatus::Trusted;
-        }
-        if path.len() > 10 {
-            break ChainStatus::Invalid;
-        }
-        let issuer_name = cur.cert.tbs_certificate.issuer.to_der().ok();
-        let self_signed = cur.cert.tbs_certificate.subject.to_der().ok() == issuer_name;
-        if self_signed {
-            break if verify_cert_sig(cur, &cur.cert) { ChainStatus::Untrusted } else { ChainStatus::Invalid };
-        }
-        let candidates =
-            roots.iter().chain(certs.iter()).filter(|c| c.cert.tbs_certificate.subject.to_der().ok() == issuer_name && c.der != cur.der);
-        let mut next = None;
-        let mut found_name = false;
-        for c in candidates {
-            found_name = true;
-            if verify_cert_sig(cur, &c.cert) {
-                next = Some(c);
-                break;
-            }
-        }
-        match next {
-            None if found_name => break ChainStatus::Invalid,
-            None => break ChainStatus::Incomplete,
-            Some(issuer) => {
-                if !is_ca(&issuer.cert) {
-                    break ChainStatus::Invalid;
-                }
-                let v = validity_at(&issuer.cert, at);
-                if validity == Validity::Valid {
-                    validity = v;
-                }
-                path.push(issuer);
-            }
-        }
-    };
+    let (chain, validity, path) = build_path(signer, &certs, &roots, at);
+    r.chain = chain;
     r.chain_subjects = path.iter().map(|c| common_name(&c.cert.tbs_certificate.subject)).collect();
     r.validity = validity;
     if r.chain == ChainStatus::Invalid {
         r.problems.push("chainSignature".into());
+    }
+    #[cfg(windows)]
+    if trust.revocation && r.chain == ChainStatus::Trusted {
+        r.revocation = super::online::revocation(&path.iter().map(|c| c.der).collect::<Vec<_>>());
+        if r.revocation == RevocationStatus::Revoked {
+            r.problems.push("revoked".into());
+        }
     }
     Ok(())
 }

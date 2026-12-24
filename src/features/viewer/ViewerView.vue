@@ -21,6 +21,7 @@ import {
 import Button from '@/components/ui/Button.vue'
 import Input from '@/components/ui/Input.vue'
 import PasswordDialog from '@/components/common/PasswordDialog.vue'
+import OutlineList from './OutlineList.vue'
 import PdfPageView from '@/components/viewer/PdfPageView.vue'
 import { api, toAppError } from '@/services/api'
 import {
@@ -396,28 +397,7 @@ function onKey(e: KeyboardEvent) {
         </template>
         <template v-else>
           <p v-if="!outline.length" class="p-2 text-xs text-muted">{{ t('viewer.noOutline') }}</p>
-          <ul v-else class="space-y-0.5 text-sm">
-            <li v-for="(o, i) in outline" :key="i">
-              <button
-                type="button"
-                class="w-full truncate rounded px-2 py-1 text-start hover:bg-surface-2"
-                @click="outlineClick(o)"
-              >
-                {{ o.title }}
-              </button>
-              <ul v-if="o.items.length" class="ps-3">
-                <li v-for="(c, j) in o.items" :key="j">
-                  <button
-                    type="button"
-                    class="w-full truncate rounded px-2 py-0.5 text-start text-xs hover:bg-surface-2"
-                    @click="outlineClick(c)"
-                  >
-                    {{ c.title }}
-                  </button>
-                </li>
-              </ul>
-            </li>
-          </ul>
+          <OutlineList v-else :items="outline" @open="outlineClick" />
         </template>
       </aside>
       <div

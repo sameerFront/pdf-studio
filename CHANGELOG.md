@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.0 — 2026-12-24 (development build)
+- Edit PDF: resize handles for text, pictures, shapes, lines and drawings (pictures keep their proportions; hold Shift to change that), with undo.
+- PDF → Excel: merged cells become merged cells, wrapped lines stay in one cell, and **Check the tables and correct the columns** lets you move, add or remove column lines and mark tables on the page.
+- PDF → Word: merged table cells.
+- Merge PDF keeps bookmarks: each file gets its own entry with its bookmarks below. The viewer shows all bookmark levels.
+- Redact: **Keep the rest of the text selectable** (off by default). The page is still rebuilt as a picture; only words that stay visible are added back as invisible text, and the result is checked before it is saved.
+- Digital signature: visible signature stamp placed on the page, and an optional trusted timestamp (off by default; only a fingerprint of the signature is sent to the timestamp service you choose).
+- Verify signatures: timestamps are validated; an optional online check asks the certificate's issuer whether it was revoked (off by default).
+- Generated text embeds only the letters it uses, so files are much smaller.
+- Office → PDF: LibreOffice is started with network access blocked.
+- Fixed: Organize pages could show the pages of an added file twice.
+- Project: automatic tests on GitHub, including an install on a separate Windows computer.
+
 ## 0.6.0 — 2026-12-24 (development build)
 - Updates inside the app: PDF Studio asks once whether it may look for new versions, shows when one is available and installs it with **Update now** (progress, Cancel, restart; settings are kept). **Check now** and an on/off switch are in Settings.
 - Updates are installed only if their digital signature is valid.

@@ -245,13 +245,32 @@ pub async fn list_text_runs(
     .await
 }
 
+/// Tables of one page for PDF to Excel (read-only): detected, or cut as the user marked them.
+#[tauri::command]
+pub async fn list_tables(
+    state: S<'_>,
+    file_id: String,
+    page: u32,
+    password: Option<Secret>,
+    manual: Option<Vec<pdf_engine::ops::reconstruct::ManualTable>>,
+) -> AppResult<Vec<pdf_engine::ops::reconstruct::DetectedTable>> {
+    let st = state.inner().clone();
+    blocking(move || {
+        let path = read_path(&st, &file_id)?;
+        Ok(pdf_engine::ops::reconstruct::list_tables(&path, password.as_ref(), page, manual)?)
+    })
+    .await
+}
+
 /// Check every certificate signature of a PDF against the Windows trusted roots.
-/// Read-only: nothing is written and no network access happens (revocation is not checked).
+/// Read-only. The network is used only with `check_revocation`, to ask the issuers of
+/// trusted certificates whether they were revoked.
 #[tauri::command]
 pub async fn verify_signatures(
     state: S<'_>,
     file_id: String,
     password: Option<Secret>,
+    check_revocation: bool,
 ) -> AppResult<pdf_engine::ops::signature::verify::VerifyReport> {
     let st = state.inner().clone();
     blocking(move || {
@@ -259,7 +278,10 @@ pub async fn verify_signatures(
         if std::fs::metadata(&path)?.len() > 512 * 1024 * 1024 {
             return Err(AppError::new("RESOURCE_LIMIT", "errors.resourceLimit"));
         }
-        let trust = pdf_engine::ops::signature::verify::Trust::system();
+        let trust = pdf_engine::ops::signature::verify::Trust {
+            revocation: check_revocation,
+            ..pdf_engine::ops::signature::verify::Trust::system()
+        };
         Ok(pdf_engine::ops::signature::verify::verify_file(&path, password.as_ref(), &trust, crate::tools::unix_now())?)
     })
     .await

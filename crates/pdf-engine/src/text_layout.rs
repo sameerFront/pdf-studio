@@ -22,6 +22,8 @@ static ARABIC: &[u8] = include_bytes!("../assets/fonts/NotoSansArabic-Regular.tt
 pub const FONT_COUNT: usize = 2;
 const FONT_NAMES: [&str; FONT_COUNT] = ["NotoSans-Regular", "NotoSansArabic-Regular"];
 
+const SUBSET_TAGS: [&str; FONT_COUNT] = ["PDFSTL", "PDFSTA"];
+
 fn faces() -> &'static [Face<'static>; FONT_COUNT] {
     static F: OnceLock<[Face<'static>; FONT_COUNT]> = OnceLock::new();
     F.get_or_init(|| [Face::from_slice(LATIN, 0).expect("bundled latin font"), Face::from_slice(ARABIC, 0).expect("bundled arabic font")])
@@ -293,15 +295,21 @@ impl FontEmbedder {
         s.into_bytes()
     }
 
+    fn font_file(&self, i: usize) -> Result<Stream> {
+        let data = subset_ttf(font_data(i), self.used[i].keys().copied()).unwrap_or_else(|| font_data(i).to_vec());
+        let mut ff = Stream::new(dictionary! { "Length1" => data.len() as i64 }, data);
+        ff.compress().map_err(|e| EngineError::Internal(format!("font compression: {e}")))?;
+        Ok(ff)
+    }
+
     fn write_font(&self, doc: &mut Document, i: usize) -> Result<ObjectId> {
         let face = &faces()[i];
         let upem = face.units_per_em() as f32;
         let scale = |v: i16| Object::Real((v as f32 * 1000.0 / upem).round());
         let bb = face.global_bounding_box();
-        let mut ff = Stream::new(dictionary! { "Length1" => font_data(i).len() as i64 }, font_data(i).to_vec());
-        ff.compress().map_err(|e| EngineError::Internal(format!("font compression: {e}")))?;
+        let ff = self.font_file(i)?;
         let ff_id = doc.add_object(ff);
-        let name = FONT_NAMES[i];
+        let name = format!("{}+{}", SUBSET_TAGS[i], FONT_NAMES[i]);
         let desc_id = doc.add_object(dictionary! {
             "Type" => "FontDescriptor",
             "FontName" => Object::Name(name.as_bytes().to_vec()),
@@ -349,10 +357,114 @@ impl FontEmbedder {
         };
         if let Some(cid) = cid_ref {
             let w = self.widths(i);
-            doc.get_dictionary_mut(cid)?.set("W", w);
+            let file = self.font_file(i)?;
+            let cid = doc.get_dictionary_mut(cid)?;
+            cid.set("W", w);
+            let desc = cid.get(b"FontDescriptor")?.as_reference()?;
+            let file_id = doc.get_dictionary(desc)?.get(b"FontFile2")?.as_reference()?;
+            doc.objects.insert(file_id, Object::Stream(file));
         }
         Ok(())
     }
+}
+
+/// TrueType subset that keeps glyph ids: outlines of unused glyphs are dropped, as are the
+/// tables a PDF viewer does not need. `None` when the font has an unexpected structure.
+fn subset_ttf(data: &[u8], used: impl Iterator<Item = u16>) -> Option<Vec<u8>> {
+    let u16_at = |b: &[u8], o: usize| Some(u16::from_be_bytes(b.get(o..o + 2)?.try_into().ok()?));
+    let u32_at = |b: &[u8], o: usize| Some(u32::from_be_bytes(b.get(o..o + 4)?.try_into().ok()?));
+    let mut tables: BTreeMap<[u8; 4], &[u8]> = BTreeMap::new();
+    for i in 0..u16_at(data, 4)? as usize {
+        let r = 12 + i * 16;
+        let (off, len) = (u32_at(data, r + 8)? as usize, u32_at(data, r + 12)? as usize);
+        tables.insert(data.get(r..r + 4)?.try_into().ok()?, data.get(off..off.checked_add(len)?)?);
+    }
+    let (head, loca, glyf) = (*tables.get(b"head")?, *tables.get(b"loca")?, *tables.get(b"glyf")?);
+    let n = u16_at(tables.get(b"maxp")?, 4)? as usize;
+    let long = u16_at(head, 50)? == 1;
+    let offset = |g: usize| if long { u32_at(loca, g * 4).map(|v| v as usize) } else { u16_at(loca, g * 2).map(|v| v as usize * 2) };
+    // Glyph 0 (.notdef), the used glyphs and the components they are built from.
+    let mut keep = std::collections::BTreeSet::from([0u16]);
+    let mut todo: Vec<u16> = used.collect();
+    while let Some(g) = todo.pop() {
+        if g as usize >= n || !keep.insert(g) {
+            continue;
+        }
+        let glyph = glyf.get(offset(g as usize)?..offset(g as usize + 1)?)?;
+        if glyph.len() < 10 || (u16_at(glyph, 0)? as i16) >= 0 {
+            continue;
+        }
+        let mut p = 10;
+        loop {
+            let flags = u16_at(glyph, p)?;
+            todo.push(u16_at(glyph, p + 2)?);
+            p += 4 + if flags & 1 != 0 { 4 } else { 2 };
+            p += match flags {
+                f if f & 0x08 != 0 => 2,
+                f if f & 0x40 != 0 => 4,
+                f if f & 0x80 != 0 => 8,
+                _ => 0,
+            };
+            if flags & 0x20 == 0 {
+                break;
+            }
+        }
+    }
+    let mut new_glyf: Vec<u8> = Vec::new();
+    let mut new_loca: Vec<u8> = Vec::with_capacity(n * 4 + 4);
+    for g in 0..n {
+        new_loca.extend_from_slice(&(new_glyf.len() as u32).to_be_bytes());
+        if keep.contains(&(g as u16)) {
+            new_glyf.extend_from_slice(glyf.get(offset(g)?..offset(g + 1)?)?);
+            new_glyf.resize(new_glyf.len().next_multiple_of(4), 0);
+        }
+    }
+    new_loca.extend_from_slice(&(new_glyf.len() as u32).to_be_bytes());
+    let mut new_head = head.to_vec();
+    new_head.get_mut(8..12)?.fill(0); // checkSumAdjustment, set below
+    new_head[51] = 1; // long loca
+
+    let checksum = |b: &[u8]| {
+        b.chunks(4).fold(0u32, |s, c| {
+            let mut w = [0u8; 4];
+            w[..c.len()].copy_from_slice(c);
+            s.wrapping_add(u32::from_be_bytes(w))
+        })
+    };
+    let mut parts: Vec<([u8; 4], &[u8])> = Vec::new();
+    for tag in [b"cvt ", b"fpgm", b"glyf", b"head", b"hhea", b"hmtx", b"loca", b"maxp", b"prep"] {
+        match tag {
+            b"glyf" => parts.push((*tag, &new_glyf)),
+            b"loca" => parts.push((*tag, &new_loca)),
+            b"head" => parts.push((*tag, &new_head)),
+            _ => parts.extend(tables.get(tag).map(|t| (*tag, *t))),
+        }
+    }
+    let count = parts.len() as u16;
+    let log = count.ilog2() as u16;
+    let mut out = vec![0, 1, 0, 0];
+    for v in [count, 16 << log, log, count * 16 - (16 << log)] {
+        out.extend_from_slice(&v.to_be_bytes());
+    }
+    let mut at = 12 + parts.len() * 16;
+    for (tag, body) in &parts {
+        out.extend_from_slice(tag);
+        for v in [checksum(body), at as u32, body.len() as u32] {
+            out.extend_from_slice(&v.to_be_bytes());
+        }
+        at += body.len().next_multiple_of(4);
+    }
+    let mut head_at = 0;
+    for (tag, body) in &parts {
+        if tag == b"head" {
+            head_at = out.len();
+        }
+        out.extend_from_slice(body);
+        out.resize(out.len().next_multiple_of(4), 0);
+    }
+    let adjust = 0xB1B0_AFBAu32.wrapping_sub(checksum(&out));
+    out[head_at + 8..head_at + 12].copy_from_slice(&adjust.to_be_bytes());
+    Some(out)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, Default)]
@@ -462,6 +574,23 @@ pub fn fmt(v: f32) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn subset_keeps_used_outlines_and_is_much_smaller() {
+        for (i, text) in [(0, "Aé fi"), (1, "سلام")] {
+            let line = shape_line(text);
+            let gids: Vec<u16> = line.glyphs.iter().filter(|g| g.font == i).map(|g| g.gid).collect();
+            let sub = subset_ttf(font_data(i), gids.iter().copied()).expect("subset");
+            assert!(sub.len() * 3 < font_data(i).len(), "{} of {}", sub.len(), font_data(i).len());
+            let (a, b) = (rustybuzz::ttf_parser::Face::parse(&sub, 0).unwrap(), &faces()[i]);
+            for g in gids {
+                let g = rustybuzz::ttf_parser::GlyphId(g);
+                assert_eq!(a.glyph_bounding_box(g), b.glyph_bounding_box(g));
+                assert_eq!(a.glyph_hor_advance(g), b.glyph_hor_advance(g));
+            }
+        }
+        assert!(subset_ttf(b"not a font", [1u16].into_iter()).is_none());
+    }
 
     #[test]
     fn shapes_latin() {

@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use pdf_engine::fixtures;
-use pdf_engine::ops::signature::verify::{self, ChainStatus, Integrity, Overall, TimestampStatus, Trust, Validity};
+use pdf_engine::ops::signature::verify::{self, ChainStatus, Integrity, Overall, RevocationStatus, TimestampStatus, Trust, Validity};
 use pdf_engine::ops::signature::{self as sig, SignOptions};
 use pdf_engine::qpdf::Secret;
 
@@ -176,7 +176,12 @@ fn pfx(k: &Pki, name: &str) -> Vec<u8> {
 }
 
 fn opts() -> SignOptions {
-    SignOptions { reason: "Approved — موافق".into(), location: "Riyadh".into(), contact_info: "signer@example.test".into() }
+    SignOptions {
+        reason: "Approved — موافق".into(),
+        location: "Riyadh".into(),
+        contact_info: "signer@example.test".into(),
+        ..Default::default()
+    }
 }
 
 fn ca_trust(k: &Pki) -> Trust {
@@ -438,4 +443,298 @@ fn rejects_bad_inputs_clearly() {
 
     // A PDF without signatures verifies to an empty list.
     assert!(verify::verify_file(&input, None, &Trust::system(), now()).unwrap().signatures.is_empty());
+}
+
+/// Tiny local HTTP server; `answer` gets the path and the request body.
+fn serve(answer: impl Fn(&str, &[u8]) -> Vec<u8> + Send + 'static) -> u16 {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for s in listener.incoming() {
+            let Ok(mut s) = s else { continue };
+            let (mut req, mut buf) = (Vec::new(), [0u8; 4096]);
+            let (head, body) = loop {
+                let n = s.read(&mut buf).unwrap_or(0);
+                req.extend_from_slice(&buf[..n]);
+                if let Some(p) = req.windows(4).position(|w| w == b"\r\n\r\n") {
+                    let head = String::from_utf8_lossy(&req[..p]).into_owned();
+                    let len = head
+                        .lines()
+                        .find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse::<usize>().unwrap()))
+                        .unwrap_or(0);
+                    if req.len() >= p + 4 + len {
+                        break (head, req[p + 4..].to_vec());
+                    }
+                }
+                if n == 0 {
+                    break (String::new(), Vec::new());
+                }
+            };
+            let path = head.split(' ').nth(1).unwrap_or("").to_string();
+            let out = answer(&path, &body);
+            let kind = if body.is_empty() { "application/pkix-crl" } else { "application/timestamp-reply" };
+            let _ = write!(s, "HTTP/1.1 200 OK\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", out.len());
+            let _ = s.write_all(&out);
+        }
+    });
+    port
+}
+
+impl Pki {
+    /// Certificate `name` issued by the test CA with the given extensions.
+    fn issue(&self, name: &str, subject: &str, ext: &str) {
+        let f = |e: &str| format!("{name}.{e}");
+        std::fs::write(self.p(&f("ext")), ext).unwrap();
+        self.run(&["req", "-newkey", "rsa:2048", "-nodes", "-keyout", &f("key"), "-out", &f("csr"), "-subj", subject]);
+        self.run(&[
+            "x509",
+            "-req",
+            "-in",
+            &f("csr"),
+            "-CA",
+            "ca.pem",
+            "-CAkey",
+            "ca.key",
+            "-CAcreateserial",
+            "-out",
+            &f("pem"),
+            "-days",
+            "365",
+            "-extfile",
+            &f("ext"),
+        ]);
+    }
+    fn pkcs12(&self, name: &str) {
+        let f = |e: &str| format!("{name}.{e}");
+        self.run(&[
+            "pkcs12",
+            "-export",
+            "-inkey",
+            &f("key"),
+            "-in",
+            &f("pem"),
+            "-certfile",
+            "ca.pem",
+            "-out",
+            &f("pfx"),
+            "-passout",
+            "pass:Test-pw1",
+        ]);
+    }
+    /// Local RFC 3161 authority run by OpenSSL. Returns its address.
+    fn timestamp_service(&self) -> String {
+        self.issue(
+            "tsa",
+            "/CN=Test Timestamp Authority",
+            "basicConstraints=CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=critical,timeStamping\n",
+        );
+        std::fs::write(
+            self.p("tsa.cnf"),
+            "[tsa]\ndefault_tsa=t\n[t]\nserial=tsa.serial\ncrypto_device=builtin\nsigner_digest=sha256\ndefault_policy=1.2.3.4.1\ndigests=sha256\nordering=yes\ntsa_name=no\ness_cert_id_chain=no\n",
+        )
+        .unwrap();
+        std::fs::write(self.p("tsa.serial"), "01\n").unwrap();
+        let k = Pki { ossl: self.ossl.clone(), dir: self.dir.clone() };
+        let port = serve(move |_, body| {
+            std::fs::write(k.p("q.tsq"), body).unwrap();
+            k.run(&[
+                "ts",
+                "-reply",
+                "-config",
+                "tsa.cnf",
+                "-section",
+                "t",
+                "-queryfile",
+                "q.tsq",
+                "-inkey",
+                "tsa.key",
+                "-signer",
+                "tsa.pem",
+                "-chain",
+                "ca.pem",
+                "-out",
+                "r.tsr",
+            ]);
+            std::fs::read(k.p("r.tsr")).unwrap()
+        });
+        format!("http://127.0.0.1:{port}/tsa")
+    }
+}
+
+#[test]
+fn trusted_timestamp_proves_the_signing_time() {
+    let env = Env::new();
+    let Some(k) = Pki::new(&env) else {
+        eprintln!("SKIPPED (openssl missing)");
+        return;
+    };
+    let url = k.timestamp_service();
+    let pw = Secret::new("Test-pw1");
+    let input = sample(&env, "in.pdf");
+    let out = env.path("ts.pdf");
+    let o = SignOptions { timestamp_url: Some(url), ..opts() };
+    let r = sig::sign_pdf(&input, &pfx(&k, "rsa"), &pw, &o, &out, now()).unwrap();
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    assert!(openssl_verifies(&k, &out, 0));
+    let s = &verify::verify_file(&out, None, &ca_trust(&k), now()).unwrap().signatures[0];
+    assert_eq!((s.integrity, s.overall, s.timestamp), (Integrity::Intact, Overall::Valid, TimestampStatus::Trusted));
+    assert_eq!(s.timestamp_authority.as_deref(), Some("Test Timestamp Authority"));
+    let t = sig::parse_pdf_date(&s.timestamp_time.clone().unwrap().replace(['-', ':', 'T', 'Z'], "")).unwrap();
+    assert!((t - now()).abs() < 120);
+    // Unknown authority: the token is intact but proves nothing.
+    let s = &verify::verify_file(&out, None, &Trust::anchors(vec![]), now()).unwrap().signatures[0];
+    assert_eq!(s.timestamp, TimestampStatus::Untrusted);
+
+    // The proven time decides, not the claimed one: claimed after expiry, stamped today.
+    let signer = sig::cng::PfxSigner::open(&pfx(&k, "rsa"), &pw).unwrap();
+    let late = now() + 400 * 86_400;
+    let claimed = env.path("claimed.pdf");
+    sig::sign_with(&input, &signer.chain, signer.alg, |d| signer.sign_sha256(d), &o, &claimed, late).unwrap();
+    let s = &verify::verify_file(&claimed, None, &ca_trust(&k), late).unwrap().signatures[0];
+    assert_eq!((s.validity, s.timestamp), (Validity::Valid, TimestampStatus::Trusted));
+
+    // A token of another signature is not accepted.
+    let token = sig::online::request_timestamp(o.timestamp_url.as_deref().unwrap(), b"one signature").unwrap();
+    assert!(sig::online::verify_timestamp(&token, b"one signature").is_some());
+    assert!(sig::online::verify_timestamp(&token, b"another signature").is_none());
+
+    // Service unavailable → nothing is written instead of a silently unstamped file.
+    let dead = SignOptions { timestamp_url: Some("http://127.0.0.1:9/none".into()), ..opts() };
+    let nothing = env.path("nothing.pdf");
+    let e = sig::sign_pdf(&input, &pfx(&k, "rsa"), &pw, &dead, &nothing, now()).unwrap_err();
+    assert!(e.to_string().contains("timestamp"), "{e}");
+    assert!(!nothing.exists());
+    let bad = SignOptions { timestamp_url: Some("file:///c:/x".into()), ..opts() };
+    assert_eq!(sig::sign_pdf(&input, &pfx(&k, "rsa"), &pw, &bad, &nothing, now()).unwrap_err().code(), "INVALID_INPUT");
+}
+
+#[test]
+fn revocation_is_asked_only_on_request() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+    let env = Env::new();
+    let Some(k) = Pki::new(&env) else {
+        eprintln!("SKIPPED (openssl missing)");
+        return;
+    };
+    let hits = Arc::new(AtomicUsize::new(0));
+    let (seen, dir) = (hits.clone(), k.dir.clone());
+    let port = serve(move |_, _| {
+        seen.fetch_add(1, Ordering::SeqCst);
+        std::fs::read(dir.join("crl.der")).unwrap()
+    });
+    for name in ["good", "gone"] {
+        let ext = format!("basicConstraints=CA:FALSE\nkeyUsage=critical,digitalSignature,nonRepudiation\ncrlDistributionPoints=URI:http://127.0.0.1:{port}/{name}.crl\n");
+        k.issue(name, &format!("/CN=Signer {name}"), &ext);
+        k.pkcs12(name);
+    }
+    std::fs::write(k.p("index.txt"), "").unwrap();
+    std::fs::write(k.p("crlnumber"), "01\n").unwrap();
+    std::fs::write(k.p("db.cnf"), "[ca]\ndefault_ca=d\n[d]\ndatabase=index.txt\ncrlnumber=crlnumber\ndefault_md=sha256\ndefault_crl_days=7\ncrl_extensions=e\n[e]\nauthorityKeyIdentifier=keyid\n").unwrap();
+    k.run(&["ca", "-config", "db.cnf", "-revoke", "gone.pem", "-keyfile", "ca.key", "-cert", "ca.pem"]);
+    k.run(&["ca", "-config", "db.cnf", "-gencrl", "-keyfile", "ca.key", "-cert", "ca.pem", "-out", "crl.pem"]);
+    k.run(&["crl", "-in", "crl.pem", "-outform", "DER", "-out", "crl.der"]);
+
+    let input = sample(&env, "in.pdf");
+    let check = |name: &str, trust: &Trust| {
+        let out = env.path(&format!("{name}.pdf"));
+        sig::sign_pdf(&input, &pfx(&k, name), &Secret::new("Test-pw1"), &SignOptions::default(), &out, now()).unwrap();
+        verify::verify_file(&out, None, trust, now()).unwrap().signatures.remove(0)
+    };
+    assert_eq!(check("gone", &ca_trust(&k)).revocation, RevocationStatus::NotChecked);
+    // Addresses from certificates nobody trusts are never contacted.
+    assert_eq!(check("gone", &Trust::anchors(vec![]).with_revocation()).revocation, RevocationStatus::NotChecked);
+    assert_eq!(hits.load(Ordering::SeqCst), 0, "no network use without a request");
+
+    let good = check("good", &ca_trust(&k).with_revocation());
+    assert_eq!((good.revocation, good.overall), (RevocationStatus::Good, Overall::Valid));
+    let gone = check("gone", &ca_trust(&k).with_revocation());
+    assert_eq!((gone.revocation, gone.overall), (RevocationStatus::Revoked, Overall::IntactUnverifiedIdentity));
+    assert!(gone.problems.contains(&"revoked".to_string()));
+    assert!(hits.load(Ordering::SeqCst) > 0);
+    // A certificate without any revocation address: honestly unknown.
+    assert_eq!(check("rsa", &ca_trust(&k).with_revocation()).revocation, RevocationStatus::Unavailable);
+}
+
+#[test]
+fn visible_stamp_appears_where_it_was_placed() {
+    let env = Env::new();
+    let Some(k) = Pki::new(&env) else {
+        eprintln!("SKIPPED (openssl missing)");
+        return;
+    };
+    let q = qpdf();
+    let plain = sample(&env, "plain.pdf");
+    for (angle, streams) in [(0u16, false), (90, true), (270, false)] {
+        let mut input = plain.clone();
+        if angle > 0 {
+            input = env.path(&format!("rot{angle}.pdf"));
+            q.rotate(&src(&plain), &[2], angle, &input, &env.ctx).unwrap();
+        }
+        if streams {
+            let o = env.path("os.pdf");
+            q.run_args(&["--object-streams=generate".into(), input.display().to_string(), o.display().to_string()], &env.ctx).unwrap();
+            input = o;
+        }
+        let out = env.path(&format!("stamped{angle}.pdf"));
+        let stamp = sig::Stamp { page: 2, rect: [100.0, 300.0, 200.0, 70.0], title: "موقّع رقميًا بواسطة".into() };
+        sig::sign_pdf(&input, &pfx(&k, "rsa"), &Secret::new("Test-pw1"), &SignOptions { stamp: Some(stamp), ..opts() }, &out, now())
+            .unwrap();
+        let s = &verify::verify_file(&out, None, &ca_trust(&k), now()).unwrap().signatures[0];
+        assert_eq!((s.overall, s.covers_whole_file), (Overall::Valid, true));
+        assert!(openssl_verifies(&k, &out, 0));
+        assert!(q.check(&src(&out), &env.ctx).is_ok());
+        let render = |p: &Path, page: i32| {
+            pdf_engine::pdfium::with(|lib| {
+                let d = pdf_engine::pdfium::open(lib, p, None)?;
+                pdf_engine::pdfium::render_page(&d, page, pdf_engine::pdfium::RenderOptions { dpi: 72.0, ..Default::default() })
+            })
+            .unwrap()
+            .to_rgb8()
+        };
+        let (a, b) = (render(&input, 1), render(&out, 1));
+        let mut bbox = [u32::MAX, u32::MAX, 0, 0];
+        for (x, y, p) in b.enumerate_pixels() {
+            if a.get_pixel(x, y) != p {
+                bbox = [bbox[0].min(x), bbox[1].min(y), bbox[2].max(x), bbox[3].max(y)];
+            }
+        }
+        let want = [100, 300, 299, 369];
+        assert!(bbox.iter().zip(want).all(|(g, w)| g.abs_diff(w) <= 2), "{angle}: stamp drawn at {bbox:?}");
+        assert_eq!(render(&input, 0), render(&out, 0), "other pages unchanged");
+        if let Ok(dir) = std::env::var("PDF_STUDIO_KEEP_STAMP") {
+            b.save(Path::new(&dir).join(format!("stamp{angle}.png"))).unwrap();
+        }
+    }
+    let stamp = sig::Stamp { page: 9, rect: [100.0, 300.0, 200.0, 70.0], title: String::new() };
+    let e = sig::sign_pdf(
+        &plain,
+        &pfx(&k, "rsa"),
+        &Secret::new("Test-pw1"),
+        &SignOptions { stamp: Some(stamp), ..opts() },
+        &env.path("x.pdf"),
+        now(),
+    );
+    assert_eq!(e.unwrap_err().code(), "INVALID_PAGE_RANGE");
+}
+
+/// Real public service; run explicitly: PDF_STUDIO_NETWORK_TESTS=1.
+#[test]
+fn public_timestamp_service_is_trusted_by_windows() {
+    if std::env::var_os("PDF_STUDIO_NETWORK_TESTS").is_none() {
+        eprintln!("SKIPPED (set PDF_STUDIO_NETWORK_TESTS=1)");
+        return;
+    }
+    let env = Env::new();
+    let Some(k) = Pki::new(&env) else { return };
+    let input = sample(&env, "in.pdf");
+    for url in ["http://timestamp.digicert.com", "http://timestamp.sectigo.com"] {
+        let out = env.path("live.pdf");
+        let o = SignOptions { timestamp_url: Some(url.into()), ..Default::default() };
+        sig::sign_pdf(&input, &pfx(&k, "rsa"), &Secret::new("Test-pw1"), &o, &out, now()).unwrap();
+        let s = &verify::verify_file(&out, None, &Trust::system(), now()).unwrap().signatures[0];
+        assert_eq!(s.timestamp, TimestampStatus::Trusted, "{url}: {:?}", s.timestamp_authority);
+        println!("{url}: {:?} {:?}", s.timestamp_authority, s.timestamp_time);
+    }
 }

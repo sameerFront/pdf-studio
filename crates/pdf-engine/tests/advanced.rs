@@ -95,6 +95,34 @@ fn redaction_removes_canaries_everywhere() {
 }
 
 #[test]
+fn redaction_can_keep_the_remaining_visible_text() {
+    let env = Env::new();
+    let q = qpdf();
+    let pages = vec![fixtures::FixturePage::a4("Alice SECRETNAME visible"), fixtures::FixturePage::a4("Second page")];
+    let mut doc = lopdf::Document::load_mem(&fixtures::build_pdf(&pages, None)).unwrap();
+    // White text on white and text under a black cover must not be brought back.
+    let pid = doc.get_pages()[&1];
+    let extra =
+        b"q 1 1 1 rg BT /F1 20 Tf 72 400 Td (HIDDENWHITE) Tj ET 0 g BT /F1 20 Tf 72 300 Td (COVERED) Tj ET 60 290 200 40 re f Q".to_vec();
+    doc.add_page_contents(pid, extra).unwrap();
+    let mut bytes = Vec::new();
+    doc.save_to(&mut bytes).unwrap();
+    let src = env.write("k.pdf", &bytes);
+    assert!(labels(&src, None)[0].contains("HIDDENWHITE") && labels(&src, None)[0].contains("COVERED"));
+    let out = env.path("kept.pdf");
+    let o: redact::RedactOptions =
+        serde_json::from_value(serde_json::json!({"terms":["secretname"],"areas":[],"dpi":150,"keepText":true})).unwrap();
+    redact::redact(&src, None, &o, &out, &env.ctx).unwrap();
+    verify_pdf(&q, &out, None, Some(2), &env.ctx).unwrap();
+    let texts = labels(&out, None);
+    assert!(texts[0].contains("Alice") && texts[0].contains("visible"), "{texts:?}");
+    assert!(texts[1].contains("Second page"), "{texts:?}");
+    for gone in ["SECRET", "HIDDEN", "COVERED"] {
+        assert!(!texts[0].contains(gone), "{gone}: {texts:?}");
+    }
+}
+
+#[test]
 fn compare_identifies_inserted_deleted_changed() {
     let env = Env::new();
     let q = qpdf();

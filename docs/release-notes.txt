@@ -1,2 +1,7 @@
-- PDF Studio can now update itself: it asks once if it may look for new versions, and always asks before installing.
-- Every update is signature-checked before it is installed.
+- Edit PDF: drag the handles to resize text, pictures, shapes and drawings.
+- PDF to Excel: merged cells, rows with several lines, and correcting the columns yourself on the page.
+- Merge keeps the bookmarks of every file.
+- Redact can keep the remaining text selectable.
+- Digital signature: visible signature on the page and optional trusted timestamp.
+- Verify signatures: checks timestamps and, if you ask, whether the certificate was revoked.
+- Smaller files when text is added. Fixed: Organize pages could show the pages of a new file twice.

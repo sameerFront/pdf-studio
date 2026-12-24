@@ -159,10 +159,23 @@ fn table_xml(t: &Table, c: &mut Ctx) -> String {
         s.push_str(&format!(r#"<w:gridCol w:w="{w}"/>"#));
     }
     s.push_str("</w:tblGrid>");
-    for row in &rows {
+    let spans = t.logical_spans();
+    for (ri, row) in rows.iter().enumerate() {
         s.push_str("<w:tr>");
         for (ci, cell) in row.iter().enumerate() {
-            s.push_str(&format!(r#"<w:tc><w:tcPr><w:tcW w:w="{}" w:type="dxa"/></w:tcPr>"#, widths[ci]));
+            let span = spans.iter().find(|p| (p.row..p.row + p.rows).contains(&ri) && (p.col..p.col + p.cols).contains(&ci));
+            if span.is_some_and(|p| ci > p.col) {
+                continue; // covered by gridSpan
+            }
+            let cols = span.map_or(1, |p| p.cols);
+            let mut pr = format!(r#"<w:tcW w:w="{}" w:type="dxa"/>"#, widths[ci..ci + cols].iter().sum::<i64>());
+            if cols > 1 {
+                pr.push_str(&format!(r#"<w:gridSpan w:val="{cols}"/>"#));
+            }
+            if let Some(p) = span.filter(|p| p.rows > 1) {
+                pr.push_str(if ri == p.row { r#"<w:vMerge w:val="restart"/>"# } else { "<w:vMerge/>" });
+            }
+            s.push_str(&format!("<w:tc><w:tcPr>{pr}</w:tcPr>"));
             if cell.is_empty() {
                 s.push_str("<w:p/>");
             } else {

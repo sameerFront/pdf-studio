@@ -39,6 +39,8 @@ const errors = computed(() => {
       if (f.optional && v.length > 0 && v.length < min) e[f.key] = t('validation.passwordShort')
       if (f.confirm && v !== str(`${f.key}.confirm`)) e[`${f.key}.confirm`] = t('validation.passwordMismatch')
     }
+    if (f.kind === 'text' && f.required && !str(f.key).trim())
+      e[f.key] = `${t(f.labelKey)}: ${t('validation.required')}`
     if (f.kind === 'image' && !extra.value[f.key]) e[f.key] = t('validation.needImage')
     if (f.kind === 'pdf' && !extra.value[f.key]) e[f.key] = t('validation.needPdf')
     if (f.kind === 'certificate' && !extra.value[f.key]) e[f.key] = t('validation.needCertificate')
@@ -77,6 +79,7 @@ function setNumber(key: string, v: string | number | undefined) {
           :options="f.options.map((o) => ({ value: o.value, label: t(o.labelKey) }))"
           @update:model-value="values = { ...values, [f.key]: $event ?? '' }"
         />
+        <p v-if="f.hintKey" class="text-xs text-muted">{{ t(f.hintKey) }}</p>
       </div>
       <div v-else-if="f.kind === 'placement'" class="space-y-1">
         <label :for="`${toolId}-${f.key}`" class="text-sm font-medium">{{ t(f.labelKey) }}</label>

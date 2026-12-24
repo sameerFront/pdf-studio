@@ -5,6 +5,8 @@ import type {
   AppError,
   AppInfo,
   CompareReport,
+  DetectedTable,
+  ManualTable,
   PageRuns,
   VerifyReport,
   DocumentInfo,
@@ -56,8 +58,10 @@ export const api = {
     invoke<FormInfo>('get_form_fields', { fileId, password }),
   listTextRuns: (fileId: string, page: number, password?: string) =>
     invoke<PageRuns>('list_text_runs', { fileId, page, password }),
-  verifySignatures: (fileId: string, password?: string) =>
-    invoke<VerifyReport>('verify_signatures', { fileId, password }),
+  listTables: (fileId: string, page: number, password: string | undefined, manual: ManualTable[] | null) =>
+    invoke<DetectedTable[]>('list_tables', { fileId, page, password, manual }),
+  verifySignatures: (fileId: string, password: string | undefined, checkRevocation: boolean) =>
+    invoke<VerifyReport>('verify_signatures', { fileId, password, checkRevocation }),
   comparePdfs: (a: { fileId: string; password?: string }, b: { fileId: string; password?: string }) =>
     invoke<CompareReport>('compare_pdfs', { a, b }),
   async startJob(request: JobRequest, onEvent: (e: JobEvent) => void): Promise<string> {

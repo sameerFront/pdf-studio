@@ -4,25 +4,30 @@
 //! Signing appends an *incremental update* to the original bytes, so earlier revisions
 //! (and earlier signatures) stay byte-for-byte intact. The CMS `SignedData` structure is
 //! built with the RustCrypto `cms`/`x509-cert` types; the private-key operation runs in
-//! Windows CNG (see [`cng`]). No timestamp authority is contacted (the app is offline),
-//! so signatures carry the signer-claimed time only and this is reported as such.
+//! Windows CNG (see [`cng`]). A timestamp authority is contacted only when
+//! the user chose one; otherwise the signature carries the signer-claimed time only and
+//! this is reported as such.
 
 pub mod der_util;
 pub mod verify;
 
 #[cfg(windows)]
 pub mod cng;
+#[cfg(windows)]
+pub mod online;
 
 use std::path::Path;
 
 use der::asn1::{Any, ObjectIdentifier, OctetString, SetOfVec};
 use der::{Decode, Encode};
-use lopdf::{Dictionary, Document, Object, ObjectId};
+use lopdf::{dictionary, Dictionary, Document, Object, ObjectId};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use x509_cert::Certificate;
 
+use crate::ops::overlay::{page_geom, PageGeom};
 use crate::ops::OpOutput;
+use crate::text_layout::{self, fmt, Align, FontEmbedder};
 use crate::{EngineError, Result};
 
 pub(crate) const OID_DATA: ObjectIdentifier = ObjectIdentifier::new_unwrap("1.2.840.113549.1.7.1");
@@ -204,17 +209,79 @@ pub struct SignOptions {
     pub location: String,
     #[serde(default)]
     pub contact_info: String,
+    /// Visible signature on a page.
+    #[serde(default)]
+    pub stamp: Option<Stamp>,
+    /// RFC 3161 service; contacted only when set.
+    #[serde(default)]
+    pub timestamp_url: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Stamp {
+    pub page: u32,
+    /// Display points [x, y, width, height], origin top-left.
+    pub rect: [f32; 4],
+    /// Localized first line, e.g. "Digitally signed by".
+    pub title: String,
 }
 
 impl SignOptions {
     fn validate(&self) -> Result<()> {
-        for v in [&self.reason, &self.location, &self.contact_info] {
+        let title = self.stamp.as_ref().map(|s| s.title.as_str()).unwrap_or_default();
+        for v in [&self.reason, &self.location, &self.contact_info, title] {
             if v.chars().count() > 200 || v.chars().any(|c| c.is_control()) {
                 return Err(EngineError::InvalidInput("signature details must be single lines of at most 200 characters".into()));
             }
         }
+        if let Some(s) = &self.stamp {
+            if !s.rect.iter().all(|v| v.is_finite()) || s.rect[2] < 40.0 || s.rect[3] < 15.0 {
+                return Err(EngineError::InvalidInput("the visible signature is too small".into()));
+            }
+        }
+        #[cfg(windows)]
+        if let Some(u) = &self.timestamp_url {
+            online::validate_url(u)?;
+        }
         Ok(())
     }
+}
+
+/// Appearance of a visible signature (form XObject) with the fonts it needs; new objects
+/// are added to `doc`.
+fn stamp_appearance(doc: &mut Document, geom: &PageGeom, stamp: &Stamp, meta: &SigMeta, now: i64) -> Result<ObjectId> {
+    let [_, _, w, h] = stamp.rect;
+    let time = iso_date(now);
+    let mut lines = vec![(stamp.title.clone(), 0.8), (meta.name.clone(), 1.3), (format!("{} {} UTC", &time[..10], &time[11..16]), 0.8)];
+    lines.extend([&meta.reason, &meta.location].into_iter().filter(|s| !s.is_empty()).map(|s| (s.clone(), 0.8)));
+    let pad = (h * 0.08).clamp(2.0, 6.0);
+    let unit = ((h - 2.0 * pad) / (lines.iter().map(|l| l.1).sum::<f32>() * 1.35)).min(14.0);
+    let mut fonts = FontEmbedder::new();
+    let mut s = format!("q 0.1 0.25 0.55 RG 0.8 w 0.4 0.4 {} {} re S Q\n0.05 0.1 0.3 rg\n", fmt(w - 0.8), fmt(h - 0.8));
+    let mut y = h - pad;
+    for (text, rel) in lines.iter().filter(|l| !l.0.is_empty()) {
+        let shaped = text_layout::shape_line(text);
+        fonts.record(&shaped);
+        y -= unit * rel * 1.35;
+        let size = (unit * rel).min((w - 2.0 * pad) / shaped.width.max(0.001));
+        let (x, align) = if text_layout::is_rtl_text(text) { (w - pad, Align::Right) } else { (pad, Align::Left) };
+        s.push_str(&text_layout::draw_line_ops(&shaped, x, y + unit * rel * 0.35, size, align));
+    }
+    let mut res = Dictionary::new();
+    for (name, id) in fonts.embed(doc)? {
+        res.set(name, Object::Reference(id));
+    }
+    // Turned with the page so that it reads upright; viewers fit it into /Rect.
+    let m = geom.display_matrix();
+    let dict = dictionary! {
+        "Type" => "XObject",
+        "Subtype" => "Form",
+        "BBox" => vec![0.into(), 0.into(), Object::Real(w), Object::Real(h)],
+        "Matrix" => vec![Object::Real(m[0]), Object::Real(m[1]), Object::Real(m[2]), Object::Real(m[3]), 0.into(), 0.into()],
+        "Resources" => dictionary! { "Font" => res },
+    };
+    Ok(doc.add_object(lopdf::Stream::new(dict, s.into_bytes())))
 }
 
 struct SigMeta {
@@ -312,8 +379,8 @@ fn field_names(doc: &Document, fields: &[Object]) -> Vec<Vec<u8>> {
 
 /// Build the incremental update with a zero-filled /Contents placeholder of
 /// `capacity` bytes (hex-encoded: 2 × capacity characters).
-fn build_update(orig: &[u8], meta: &SigMeta, capacity: usize) -> Result<Update> {
-    let doc = Document::load_mem(orig)?;
+fn build_update(orig: &[u8], meta: &SigMeta, stamp: Option<&Stamp>, now: i64, capacity: usize) -> Result<Update> {
+    let mut doc = Document::load_mem(orig)?;
     if doc.is_encrypted() || doc.was_encrypted() {
         return Err(EngineError::InvalidInput(
             "password-protected PDFs cannot be signed in this version; remove the protection with Unlock PDF first".into(),
@@ -326,12 +393,27 @@ fn build_update(orig: &[u8], meta: &SigMeta, capacity: usize) -> Result<Update> 
     let mut catalog = obj_dict(&doc, root_id)?.clone();
     check_docmdp(&doc, &catalog)?;
     let pages = doc.get_pages();
-    let page_id = *pages.get(&1).ok_or_else(|| EngineError::UnsupportedFormat("the PDF has no pages".into()))?;
+    if pages.is_empty() {
+        return Err(EngineError::UnsupportedFormat("the PDF has no pages".into()));
+    }
+    let page_no = stamp.map_or(1, |s| s.page);
+    let page_id = *pages.get(&page_no).ok_or_else(|| EngineError::InvalidPageRange(format!("page {page_no} does not exist")))?;
     let mut warnings = Vec::new();
 
     let sig_id: ObjectId = (size, 0);
     let field_id: ObjectId = (size + 1, 0);
     let mut changed: Vec<(ObjectId, Object)> = Vec::new();
+    let mut rect = [0.0; 4];
+    let mut appearance = None;
+    if let Some(s) = stamp {
+        let geom = page_geom(&doc, page_id)?;
+        let [x, y, w, h] = s.rect;
+        rect = geom.display_rect_to_user(x, y, w, h);
+        doc.max_id = field_id.0;
+        appearance = Some(stamp_appearance(&mut doc, &geom, s, meta, now)?);
+        changed.extend(doc.objects.range((field_id.0 + 1, 0)..).map(|(id, o)| (*id, o.clone())));
+    }
+    let next_id = changed.iter().map(|(id, _)| id.0 + 1).max().unwrap_or(size + 2);
     let put = |id: ObjectId, o: Object, changed: &mut Vec<(ObjectId, Object)>| {
         if let Some(e) = changed.iter_mut().find(|(i, _)| *i == id) {
             e.1 = o;
@@ -411,7 +493,10 @@ fn build_update(orig: &[u8], meta: &SigMeta, capacity: usize) -> Result<Update> 
     widget.set("FT", Object::Name(b"Sig".to_vec()));
     widget.set("T", Object::string_literal(name));
     widget.set("V", Object::Reference(sig_id));
-    widget.set("Rect", Object::Array(vec![0.into(), 0.into(), 0.into(), 0.into()]));
+    widget.set("Rect", Object::Array(rect.iter().map(|v| Object::Real(*v)).collect()));
+    if let Some(ap) = appearance {
+        widget.set("AP", dictionary! { "N" => ap });
+    }
     widget.set("F", Object::Integer(132)); // Print | Locked
     widget.set("P", Object::Reference(page_id));
 
@@ -477,7 +562,7 @@ fn build_update(orig: &[u8], meta: &SigMeta, capacity: usize) -> Result<Update> 
     let uses_stream = matches!(doc.reference_table.cross_reference_type, lopdf::xref::XrefType::CrossReferenceStream);
     if uses_stream {
         // The original uses a cross-reference stream: the update must use one too.
-        let xref_id = size + 2;
+        let xref_id = next_id;
         offsets.push(((xref_id, 0), xref_at));
         let mut data = Vec::new();
         let mut index = Vec::new();
@@ -499,7 +584,7 @@ fn build_update(orig: &[u8], meta: &SigMeta, capacity: usize) -> Result<Update> 
         for ((id, generation), off) in &offsets {
             out.extend_from_slice(format!("{id} 1\n{off:010} {generation:05} n\r\n").as_bytes());
         }
-        trailer.set("Size", Object::Integer(size as i64 + 2));
+        trailer.set("Size", Object::Integer(next_id as i64));
         out.extend_from_slice(b"trailer\n");
         lopdf::Writer::write_object(&mut out, &Object::Dictionary(trailer)).map_err(|e| EngineError::failed("lopdf", e))?;
         out.push(b'\n');
@@ -508,12 +593,16 @@ fn build_update(orig: &[u8], meta: &SigMeta, capacity: usize) -> Result<Update> 
     Ok(Update { bytes: out, contents_at, byterange_at, byterange_len: BYTERANGE_PLACEHOLDER.len(), pages: pages.len() as u32, warnings })
 }
 
+/// Returns a timestamp token for a signature value.
+pub type TimestampFn<'a> = dyn Fn(&[u8]) -> Result<Vec<u8>> + 'a;
+
 /// Build a detached CMS `SignedData` over `content_digest` (SHA-256 of the byte ranges).
 pub fn build_cms(
     chain: &[Vec<u8>],
     alg: KeyAlg,
     content_digest: &[u8; 32],
     sign: impl FnOnce(&[u8; 32]) -> Result<Vec<u8>>,
+    timestamp: Option<&TimestampFn<'_>>,
 ) -> Result<Vec<u8>> {
     use cms::cert::{CertificateChoices, IssuerAndSerialNumber};
     use cms::content_info::{CmsVersion, ContentInfo};
@@ -539,6 +628,10 @@ pub fn build_cms(
     .map_err(der_err)?;
     let to_sign = signed_attrs.to_der().map_err(der_err)?;
     let signature = sign(&sha256(&to_sign))?;
+    let unsigned_attrs = match timestamp {
+        Some(f) => Some(SetOfVec::try_from(vec![attr(OID_TIMESTAMP_TOKEN, f(&signature)?)?]).map_err(der_err)?),
+        None => None,
+    };
     let digest_alg = AlgorithmIdentifierOwned { oid: OID_SHA256, parameters: None };
     let signature_algorithm = match alg {
         KeyAlg::Rsa => AlgorithmIdentifierOwned { oid: OID_SHA256_RSA, parameters: Some(Any::null()) },
@@ -554,7 +647,7 @@ pub fn build_cms(
         signed_attrs: Some(signed_attrs),
         signature_algorithm,
         signature: OctetString::new(signature).map_err(der_err)?,
-        unsigned_attrs: None,
+        unsigned_attrs,
     };
     let sd = SignedData {
         version: CmsVersion::V1,
@@ -568,6 +661,16 @@ pub fn build_cms(
     };
     let ci = ContentInfo { content_type: OID_SIGNED_DATA, content: Any::encode_from(&sd).map_err(der_err)? };
     ci.to_der().map_err(der_err)
+}
+
+#[cfg(windows)]
+fn fetch_timestamp(url: &str, signature: &[u8]) -> Result<Vec<u8>> {
+    online::request_timestamp(url, signature)
+}
+
+#[cfg(not(windows))]
+fn fetch_timestamp(_: &str, _: &[u8]) -> Result<Vec<u8>> {
+    Err(EngineError::EngineMissing("timestamps are implemented with Windows CryptoAPI".into()))
 }
 
 /// Sign `input` into `out`. `sign` performs the private-key operation over a SHA-256
@@ -592,8 +695,9 @@ pub fn sign_with(
         date: pdf_date(now),
     };
     // Reserve room for the chain, the signature and attributes (DER, not hex).
-    let capacity = (chain.iter().map(Vec::len).sum::<usize>() + 4096).div_ceil(1024) * 1024;
-    let mut u = build_update(&orig, &meta, capacity)?;
+    let capacity =
+        (chain.iter().map(Vec::len).sum::<usize>() + 4096 + if opts.timestamp_url.is_some() { 24_576 } else { 0 }).div_ceil(1024) * 1024;
+    let mut u = build_update(&orig, &meta, opts.stamp.as_ref(), now, capacity)?;
     let a = u.contents_at;
     let b = a + 2 + capacity * 2;
     let total = u.bytes.len();
@@ -607,7 +711,8 @@ pub fn sign_with(
     h.update(&u.bytes[..a]);
     h.update(&u.bytes[b..]);
     let digest: [u8; 32] = h.finalize().into();
-    let cms = build_cms(chain, alg, &digest, sign)?;
+    let fetch = opts.timestamp_url.as_deref().map(|url| move |sig: &[u8]| fetch_timestamp(url, sig));
+    let cms = build_cms(chain, alg, &digest, sign, fetch.as_ref().map(|f| f as &TimestampFn<'_>))?;
     if cms.len() > capacity {
         return Err(EngineError::Internal("signature larger than the reserved space".into()));
     }
@@ -622,7 +727,9 @@ pub fn sign_with(
     }
     std::fs::write(out, &u.bytes)?;
     let mut warnings = u.warnings;
-    warnings.push("no trusted timestamp was added (offline); the signing time is the time claimed by this computer".into());
+    if opts.timestamp_url.is_none() {
+        warnings.push("no trusted timestamp was added; the signing time is the time claimed by this computer".into());
+    }
     Ok(OpOutput::single(out, warnings, u.pages))
 }
 

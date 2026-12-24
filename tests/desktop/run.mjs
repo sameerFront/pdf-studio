@@ -536,7 +536,7 @@ try {
         'Unchanged since signing',
         'Not trusted',
         'E2E approval',
-        'Not checked (offline)',
+        'Not checked',
       ]) {
         if (!card.includes(want)) throw new Error(`verify card lacks "${want}": ${card}`)
       }
@@ -734,6 +734,46 @@ try {
     }
     const rep = JSON.parse(out.slice(out.indexOf('{')))
     if (rep.report.jobs[0].validationResult[0].compliant !== true) throw new Error('veraPDF: not compliant')
+  })
+
+  await step('redact via real UI: the word is gone, the other text stays selectable', async () => {
+    await navigate('/tools/redact-pdf')
+    await waitFor(() => exec('return !!document.querySelector("[data-testid=add-files]")'), 'redact screen')
+    await invoke('e2e_drop_files', { names: ['Five.pdf'] })
+    await waitFor(() => exec('return !!document.querySelector("[role=application]")'), 'page shown')
+    await type('#redact-terms', 'P2')
+    await exec('document.querySelector("#redact-keep-text").click()')
+    await invoke('e2e_next_output', { name: 'redacted.pdf' })
+    await click('[data-testid=choose-output]')
+    await waitFor(() => exec('return !document.querySelector("[data-testid=run]").disabled'), 'run enabled')
+    await click('[data-testid=run]')
+    await waitFor(
+      () =>
+        exec(
+          'const e=document.querySelector("[data-testid=job-progress]"); return e && e.dataset.status === "completed"',
+        ),
+      'redaction completed',
+      60000,
+    )
+    await screenshot('redact-en.png')
+    // The saved file, read back by the text screen of the app through the real backend.
+    await navigate('/tools/pdf-to-text')
+    await waitFor(() => exec('return !!document.querySelector("[data-testid=add-files]")'), 'text screen')
+    await invoke('e2e_drop_files', { names: ['redacted.pdf'] })
+    await waitFor(
+      () => exec('return document.querySelectorAll("[data-testid^=input-]").length === 1'),
+      'redacted input',
+    )
+    await invoke('e2e_next_output', { name: 'redacted.txt' })
+    await click('[data-testid=choose-output]')
+    await waitFor(() => exec('return !document.querySelector("[data-testid=run]").disabled'), 'run enabled')
+    await click('[data-testid=run]')
+    const text = await waitFor(
+      () => existsSync(join(fixtures, 'redacted.txt')) && readFileSync(join(fixtures, 'redacted.txt'), 'utf8'),
+      'text file',
+    )
+    for (const p of ['P1', 'P3', 'P4', 'P5']) if (!text.includes(p)) throw new Error(`${p} lost: ${text}`)
+    if (text.includes('P2')) throw new Error('redacted word still present')
   })
 
   await step('OCR tool enabled once Tesseract is installed', async () => {

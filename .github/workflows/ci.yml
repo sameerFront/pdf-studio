@@ -1,0 +1,94 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_INCREMENTAL: 0
+  RUST_VERSION: 1.96.1
+  BUN_VERSION: 1.4.5
+
+# Actions are pinned to commits. No secrets are used: installers built here carry no update
+# signature and are never published.
+jobs:
+  screens:
+    name: Screens (lint, types, unit, browser)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with: { bun-version: '${{ env.BUN_VERSION }}' }
+      - run: bun install --frozen-lockfile
+      - run: bun run lint
+      - run: bun run format:check
+      - run: bun run typecheck
+      - run: bun run test:unit
+      - run: bun run test:e2e
+
+  engine:
+    name: Engine (Rust tests)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with: { bun-version: '${{ env.BUN_VERSION }}' }
+      - run: rustup toolchain install $env:RUST_VERSION --profile minimal --component rustfmt,clippy; rustup default $env:RUST_VERSION
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: ./scripts/verify-engines.ps1
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # Tests of engines that are not on this machine print SKIPPED: list them, so that a green
+      # run is not mistaken for a full one.
+      - name: cargo test
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo test --workspace --locked -- --nocapture 2>&1 | tee test.log
+          { echo '### Not run here'; grep -o 'SKIPPED.*' test.log | sort | uniq -c || echo 'nothing'; } >> "$GITHUB_STEP_SUMMARY"
+
+  installer:
+    name: Build the installer
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with: { bun-version: '${{ env.BUN_VERSION }}' }
+      - run: rustup toolchain install $env:RUST_VERSION --profile minimal; rustup default $env:RUST_VERSION
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: bun install --frozen-lockfile
+      - run: bun run tauri build --bundles nsis
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer-unsigned-test-build
+          path: target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  clean-install:
+    name: Install on another Windows computer
+    needs: installer
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: installer-unsigned-test-build, path: setup }
+      - run: ./scripts/check-installer.ps1 -Setup (Get-ChildItem setup -Filter *-setup.exe).FullName
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: first-start-screenshot, path: first-start.png, if-no-files-found: ignore }

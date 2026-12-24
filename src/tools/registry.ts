@@ -2,7 +2,15 @@
 // favorites and the generic tool workspace. Availability is NOT defined here: it comes
 // from the backend (`tool_availability`).
 import type { InputKind } from '@/services/api'
-import type { FileRef, InputRef, JobRequest, Placement, Rgb } from '@/types/contracts'
+import type {
+  FileRef,
+  InputRef,
+  JobRequest,
+  ManualTable,
+  Placement,
+  Rgb,
+  SignatureStamp,
+} from '@/types/contracts'
 
 export type ToolCategory = 'organize' | 'convert' | 'optimize' | 'edit' | 'security' | 'ocr'
 
@@ -16,7 +24,14 @@ export interface SelectOption {
 
 export type Field =
   | { kind: 'pages'; key: string; labelKey: string; default: string; hintKey?: string; required?: boolean }
-  | { kind: 'select'; key: string; labelKey: string; options: SelectOption[]; default: string }
+  | {
+      kind: 'select'
+      key: string
+      labelKey: string
+      options: SelectOption[]
+      default: string
+      hintKey?: string
+    }
   | {
       kind: 'number'
       key: string
@@ -33,6 +48,7 @@ export type Field =
       default: string
       placeholderKey?: string
       maxLength?: number
+      required?: boolean
     }
   | { kind: 'textarea'; key: string; labelKey: string; default: string; placeholderKey?: string }
   | { kind: 'checkbox'; key: string; labelKey: string; default: boolean }
@@ -68,7 +84,23 @@ export type ToolView =
   | 'remove'
   | 'textedit'
 
+/** Result of the optional page panel of a tool. */
+export interface PanelData {
+  stamp?: SignatureStamp
+  tables?: ManualTable[]
+  manualPages?: number[]
+  /** Why the tool cannot run yet. */
+  blocked?: string
+}
+
+/** Public RFC 3161 services offered for signatures. */
+export const TIMESTAMP_SERVICES: Record<string, string> = {
+  digicert: 'http://timestamp.digicert.com',
+  sectigo: 'http://timestamp.sectigo.com',
+}
+
 export interface BuildContext {
+  panel?: PanelData
   values: Values
   inputs: { file: FileRef; password?: string; pages?: string }[]
   extra: Record<string, FileRef | undefined>
@@ -87,6 +119,8 @@ export interface ToolDefinition {
   requiredEngines: readonly string[]
   view: ToolView
   fields: FieldWithCondition[]
+  /** Interactive page panel below the file list. */
+  panel?: 'stamp' | 'tables'
   /** Per-input page ranges (merge). */
   perInputPages?: boolean
   /** Warn before running: destructive or signature-invalidating changes. */
@@ -771,6 +805,7 @@ export const TOOLS: ToolDefinition[] = [
     requiredEngines: ['pdfium'],
     view: 'generic',
     warningKey: 'warnings.pdfToExcel',
+    panel: 'tables',
     fields: [
       pagesField(),
       {
@@ -801,6 +836,8 @@ export const TOOLS: ToolDefinition[] = [
         pages: str(c.values, 'pages'),
         content: str(c.values, 'content') === 'tablesAndText' ? 'tablesAndText' : 'tables',
         sheets: str(c.values, 'sheets') === 'perPage' ? 'perPage' : 'perTable',
+        tables: c.panel?.tables ?? [],
+        manualPages: c.panel?.manualPages ?? [],
       },
       output: c.output,
     }),
@@ -1310,6 +1347,7 @@ export const TOOLS: ToolDefinition[] = [
     requiredEngines: [],
     view: 'generic',
     warningKey: 'warnings.digitalSignature',
+    panel: 'stamp',
     fields: [
       { kind: 'certificate', key: 'certificate', labelKey: 'fields.certificate' },
       {
@@ -1322,10 +1360,33 @@ export const TOOLS: ToolDefinition[] = [
       { kind: 'text', key: 'reason', labelKey: 'fields.signReason', default: '', maxLength: 200 },
       { kind: 'text', key: 'location', labelKey: 'fields.signLocation', default: '', maxLength: 200 },
       { kind: 'text', key: 'contactInfo', labelKey: 'fields.signContact', default: '', maxLength: 200 },
+      {
+        kind: 'select',
+        key: 'timestamp',
+        labelKey: 'fields.timestamp',
+        options: [
+          { value: 'none', labelKey: 'fields.timestampNone' },
+          { value: 'digicert', labelKey: 'fields.timestampDigicert' },
+          { value: 'sectigo', labelKey: 'fields.timestampSectigo' },
+          { value: 'custom', labelKey: 'fields.timestampCustom' },
+        ],
+        default: 'none',
+        hintKey: 'fields.timestampHint',
+      },
+      {
+        kind: 'text',
+        key: 'timestampUrl',
+        labelKey: 'fields.timestampUrl',
+        default: '',
+        maxLength: 300,
+        required: true,
+        visibleIf: (v) => v.timestamp === 'custom',
+      },
     ],
     build: (c) => {
       const cert = c.extra.certificate
       if (!cert) throw new Error('no certificate')
+      const service = str(c.values, 'timestamp')
       return {
         tool: 'digital-signature',
         input: first(c),
@@ -1335,6 +1396,11 @@ export const TOOLS: ToolDefinition[] = [
           reason: str(c.values, 'reason').trim(),
           location: str(c.values, 'location').trim(),
           contactInfo: str(c.values, 'contactInfo').trim(),
+          stamp: c.panel?.stamp ?? null,
+          timestampUrl:
+            service === 'custom'
+              ? str(c.values, 'timestampUrl').trim()
+              : (TIMESTAMP_SERVICES[service] ?? null),
         },
         output: c.output,
       }

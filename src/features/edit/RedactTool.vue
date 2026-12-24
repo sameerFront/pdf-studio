@@ -7,6 +7,7 @@ import JobProgress from '@/components/common/JobProgress.vue'
 import RunPanel from '@/components/common/RunPanel.vue'
 import Textarea from '@/components/ui/Textarea.vue'
 import Input from '@/components/ui/Input.vue'
+import Checkbox from '@/components/ui/Checkbox.vue'
 import PdfPageView from '@/components/viewer/PdfPageView.vue'
 import PageNav from '@/components/viewer/PageNav.vue'
 import RectDraw from '@/components/viewer/RectDraw.vue'
@@ -29,6 +30,7 @@ const scale = ref(1)
 const areas = ref<Area[]>([])
 const terms = ref('')
 const dpi = ref(200)
+const keepText = ref(false)
 const termList = computed(() =>
   terms.value
     .split('\n')
@@ -55,7 +57,7 @@ async function run() {
   await runner.run({
     tool: 'redact-pdf',
     input: { fileId: item.value.file.id, password: item.value.password },
-    options: { areas: areas.value, terms: termList.value, dpi: dpi.value },
+    options: { areas: areas.value, terms: termList.value, dpi: dpi.value, keepText: keepText.value },
     output: runner.output.value.id,
   })
   runner.output.value = null
@@ -102,6 +104,7 @@ async function run() {
                   v-for="a in pageAreas"
                   :key="a.i"
                   class="absolute bg-black"
+                  data-testid="redact-area"
                   :style="{
                     left: a.x * scale + 'px',
                     top: a.y * scale + 'px',
@@ -132,7 +135,7 @@ async function run() {
         :can-run="canRun"
         :available="available"
         :blockers="item ? blockers : []"
-        warning-key="warnings.redact"
+        :warning-key="keepText ? 'warnings.redactKeepText' : 'warnings.redact'"
         @choose-output="runner.chooseOutput(item?.file)"
         @run="run"
       >
@@ -145,6 +148,7 @@ async function run() {
           <label for="redact-dpi" class="text-sm font-medium">{{ t('redact.resolution') }}</label>
           <Input id="redact-dpi" v-model.number="dpi" type="number" min="72" max="400" dir="ltr" />
         </div>
+        <Checkbox id="redact-keep-text" v-model="keepText" :label="t('redact.keepText')" />
       </RunPanel>
     </aside>
   </div>

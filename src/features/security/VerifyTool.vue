@@ -5,6 +5,7 @@ import { toast } from 'vue-sonner'
 import { ShieldCheck } from '@lucide/vue'
 import Button from '@/components/ui/Button.vue'
 import Badge from '@/components/ui/Badge.vue'
+import Checkbox from '@/components/ui/Checkbox.vue'
 import FileList from '@/components/common/FileList.vue'
 import { useInputs } from '@/composables/useInputs'
 import { useDropTarget } from '@/stores/drop'
@@ -18,6 +19,7 @@ const input = useInputs('pdf', false)
 useDropTarget((f) => void input.add(f))
 const report = ref<VerifyReport | null>(null)
 const busy = ref(false)
+const online = ref(false)
 const item = computed(() => input.items.value[0])
 const ready = computed(() => props.available && !!item.value && !item.value.errorKey && !busy.value)
 
@@ -49,6 +51,19 @@ const validityTone: Record<SignatureReport['validity'], Tone> = {
   notChecked: 'neutral',
 }
 
+const timestampTone: Record<SignatureReport['timestamp'], Tone> = {
+  none: 'neutral',
+  trusted: 'success',
+  untrusted: 'warning',
+  invalid: 'danger',
+}
+const revocationTone: Record<SignatureReport['revocation'], Tone> = {
+  notChecked: 'neutral',
+  good: 'success',
+  revoked: 'danger',
+  unavailable: 'warning',
+}
+
 function when(iso: string | null): string {
   if (!iso) return t('signatures.unknown')
   return new Intl.DateTimeFormat(locale.value === 'ar' ? 'ar' : 'en', {
@@ -63,7 +78,7 @@ async function verify() {
   busy.value = true
   report.value = null
   try {
-    report.value = await api.verifySignatures(it.file.id, it.password)
+    report.value = await api.verifySignatures(it.file.id, it.password, online.value)
   } catch (e) {
     toast.error(t(toAppError(e).messageKey))
   } finally {
@@ -89,6 +104,10 @@ watch(
       @reorder="input.reorder"
       @unlock="(it, pw) => input.unlock(it, pw)"
     />
+    <div class="space-y-1">
+      <Checkbox id="verify-online" v-model="online" :label="t('signatures.checkOnline')" />
+      <p class="text-xs text-muted">{{ t('signatures.checkOnlineHint') }}</p>
+    </div>
     <div class="flex items-center gap-3">
       <Button :disabled="!ready" data-testid="verify-run" @click="verify"
         ><ShieldCheck />{{ busy ? t('common.loading') : t('signatures.verify') }}</Button
@@ -152,9 +171,20 @@ watch(
           <span class="text-xs text-muted">({{ t('signatures.claimed') }})</span>
         </dd>
         <dt class="text-muted">{{ t('signatures.timestamp') }}</dt>
-        <dd>{{ t(`signatures.timestampStatus.${s.timestamp}`) }}</dd>
+        <dd class="flex flex-wrap items-center gap-2">
+          <Badge :tone="timestampTone[s.timestamp]">{{
+            t(`signatures.timestampStatus.${s.timestamp}`)
+          }}</Badge>
+          <span v-if="s.timestampTime" class="text-xs text-muted" dir="auto"
+            >{{ when(s.timestampTime) }} · {{ s.timestampAuthority }}</span
+          >
+        </dd>
         <dt class="text-muted">{{ t('signatures.revocation') }}</dt>
-        <dd>{{ t('signatures.revocationNotChecked') }}</dd>
+        <dd>
+          <Badge :tone="revocationTone[s.revocation]" data-testid="signature-revocation">{{
+            t(`signatures.revocationStatus.${s.revocation}`)
+          }}</Badge>
+        </dd>
         <template v-if="s.reason">
           <dt class="text-muted">{{ t('fields.signReason') }}</dt>
           <dd dir="auto">{{ s.reason }}</dd>

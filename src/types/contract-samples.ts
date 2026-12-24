@@ -206,7 +206,12 @@ export const CONTRACT_SAMPLES: JobRequest[] = [
   {
     tool: 'redact-pdf',
     input: i,
-    options: { areas: [{ page: 1, x: 1, y: 1, width: 10, height: 10 }], terms: ['secret'], dpi: 200 },
+    options: {
+      areas: [{ page: 1, x: 1, y: 1, width: 10, height: 10 }],
+      terms: ['secret'],
+      dpi: 200,
+      keepText: true,
+    },
     output: 'o',
   },
   {
@@ -241,7 +246,13 @@ export const CONTRACT_SAMPLES: JobRequest[] = [
   {
     tool: 'pdf-to-excel',
     input: i,
-    options: { pages: '1-2', content: 'tables', sheets: 'perTable' },
+    options: {
+      pages: '1-2',
+      content: 'tables',
+      sheets: 'perTable',
+      tables: [{ page: 1, x: 10, y: 10, width: 200, height: 100, columns: [80, 120.5] }],
+      manualPages: [1],
+    },
     output: 'o',
   },
   { tool: 'pdf-to-powerpoint', input: i, options: { pages: '', mode: 'editable' }, output: 'o' },
@@ -250,7 +261,13 @@ export const CONTRACT_SAMPLES: JobRequest[] = [
     input: i,
     certificate: 'c',
     certificatePassword: 'pw',
-    options: { reason: 'Approved', location: '', contactInfo: '' },
+    options: {
+      reason: 'Approved',
+      location: '',
+      contactInfo: '',
+      stamp: { page: 1, rect: [10, 10, 200, 70], title: 'Digitally signed by' },
+      timestampUrl: 'http://timestamp.example.test',
+    },
     output: 'o',
   },
 ]

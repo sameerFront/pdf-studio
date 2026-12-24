@@ -2,6 +2,20 @@
 
 Run date: 2026-11-28 (signature work re-run 2026-11-29), Windows 11 Home 10.0.26300 x64 (development machine, not a clean VM). All numbers below come from commands executed in this session.
 
+## 0.7.0 (2026-12-24)
+| Check | Result |
+|---|---|
+| `cargo test --workspace --locked` | 127 passed, 0 failed (LibreOffice, Tesseract, veraPDF, Edge and OpenSSL present; 4 engine-install network tests and 1 timestamp network test do nothing without their flag) |
+| `signatures.rs` with `PDF_STUDIO_NETWORK_TESTS=1` | 9 passed, including real DigiCert and Sectigo timestamps trusted by Windows |
+| clippy `-D warnings`, `cargo fmt --check`, ESLint, Prettier, vue-tsc | clean |
+| Vitest | 24 passed |
+| Playwright (mocked backend) | 19 passed: 9 app flows and 10 interactive screens (viewer, organizer, crop, visual signature, redact, compare, editor resize, signature stamp, table columns, signature check) |
+| Desktop E2E (`run.mjs`, real app) | 15 passed; new: redaction with selectable text, saved file read back without the redacted word |
+
+What each new feature was checked with: bookmarks and font subsetting by re-reading the files with lopdf, QPDF and PDFium; merged cells by LibreOffice read-back; the stamp by rendering pages rotated 0/90/270°; revocation with a local test authority (good, revoked, no answer).
+
+Not covered: revocation against a public authority; LibreOffice's blocked web access in the automatic test (that test also passes without the setting; the setting itself was confirmed by hand with a direct web address); resizing inside the real window (browser test only); the MSI installer.
+
 ## 0.6.0 — signed updates (2026-12-24)
 | Check | Result |
 |---|---|

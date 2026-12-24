@@ -121,3 +121,17 @@ Release builds use `opt-level = "s"`, `lto = true`, `codegen-units = 1`, `strip 
 ## D-027 Signed updates (0.6.0)
 - **Tauri updater with the project's own signing key**, manifest `latest.json` on GitHub releases, `requireSignedVersion` on (an old signed installer cannot be passed off as a newer version). Uses Windows' TLS (`native-tls`), called from Rust only: the webview gets no updater permission.
 - **Consent first** (master plan, section on updates): the app asks once; until the answer it contacts nothing. No forced updates; every failure leaves the current version usable.
+
+## D-028 0.7.0: signatures online only on request, redaction text layer, manual tables
+- **Network stays opt-in.** Timestamps (RFC 3161, `CryptRetrieveTimeStamp`) and revocation (`CertVerifyRevocation`) are the only new network uses, each off by default and chosen per job. A timestamp request contains a hash of the signature value, not the document. A revocation request tells the certificate's issuer (or its CRL host) that this certificate is being checked.
+- **Revocation is reported as unavailable, never as good, when no answer arrives.** It is asked only for certificates whose chain is already trusted. Revoked means the identity is not verified, whatever the integrity says.
+- **A trusted timestamp decides the validity date**; otherwise the signing time stays the signer's claim.
+- **Redaction still rasterizes.** The original text objects never reach the output. With "keep text" a new invisible layer is written from words that touch no redaction box and are visible in the rendered picture; the result is re-read and rejected when a redacted term is found.
+- **Manual tables instead of more guessing:** column detection on arbitrary PDFs cannot be made reliable, so the user can correct it on the page.
+- **Font subsetting keeps glyph ids** (unused outlines are emptied), so shaping results and ToUnicode maps stay valid.
+- **Handwriting is not offered.** Neither Tesseract nor Windows OCR reads Arabic handwriting reliably; unreadable words remain `[?]`.
+
+## D-029 Automatic tests on GitHub
+- Four jobs on `windows-latest`: screens, Rust engine tests, installer build, and an install/start/uninstall check on a **second, separate runner** that has no build tools output from the first (`scripts/check-installer.ps1`). Runners have WebView2 and developer software preinstalled, so this is not proof for a bare Windows installation.
+- Actions are pinned by commit, the token is read-only, no secret is available: the updater key stays on the owner's computer and releases are still made there.
+- LibreOffice, Tesseract and veraPDF are not installed on the runners; the tests that need them are listed as not run in the job summary.

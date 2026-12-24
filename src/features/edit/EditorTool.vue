@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   Circle,
@@ -28,6 +28,7 @@ import { useToolRun } from '@/composables/useToolRun'
 import { api } from '@/services/api'
 import { hexToRgb, type ToolDefinition } from '@/tools/registry'
 import type { EditItem, ImageSrc, Rgb } from '@/types/contracts'
+import { handlesOf, resized, type Handle } from './resize'
 
 type Mode = 'select' | 'text' | 'image' | 'rect' | 'ellipse' | 'line' | 'draw' | 'highlight' | 'note'
 type Item = EditItem & { id: string }
@@ -53,7 +54,8 @@ const drag = ref<{
   sx: number
   sy: number
   orig: string
-  kind: 'move' | 'draw' | 'create'
+  kind: 'move' | 'draw' | 'create' | 'resize'
+  handle?: Handle
 } | null>(null)
 let idc = 0
 const nid = () => `i${++idc}`
@@ -65,6 +67,35 @@ type Box = Item & { x: number; y: number; width: number; height: number }
 const isBox = (i: Item | null | undefined): i is Box => !!i && 'height' in i && 'x' in i
 const css = (c: Rgb | null | undefined) =>
   c ? `rgb(${c.map((v) => Math.round(v * 255)).join(',')})` : 'none'
+
+const canvas = ref<SVGSVGElement | null>(null)
+/** Rendered width of the selected text (only the browser knows it). */
+const textWidth = ref(0)
+watch(
+  [selected, scale, page],
+  async () => {
+    await nextTick()
+    if (selected.value?.type !== 'text') return
+    const el = canvas.value?.querySelector<SVGGElement>(`[data-id="${selected.value.id}"]`)
+    textWidth.value = el?.getBBox().width ?? 0
+  },
+  { deep: true },
+)
+const handles = computed(() =>
+  selected.value?.page === page.value ? handlesOf(selected.value, textWidth.value) : [],
+)
+const cursors: Record<Handle, string> = {
+  nw: 'nwse-resize',
+  se: 'nwse-resize',
+  ne: 'nesw-resize',
+  sw: 'nesw-resize',
+  n: 'ns-resize',
+  s: 'ns-resize',
+  e: 'ew-resize',
+  w: 'ew-resize',
+  start: 'move',
+  end: 'move',
+}
 
 function snapshot() {
   undoStack.value.push(JSON.stringify(items.value))
@@ -105,6 +136,19 @@ function down(e: PointerEvent) {
   const p = pt(e)
   const target = (e.target as Element).closest('[data-id]') as HTMLElement | null
   ;(e.currentTarget as Element).setPointerCapture(e.pointerId)
+  // Handles work with every tool, so a shape can be corrected right after drawing it.
+  const handle = (e.target as SVGElement).dataset.handle as Handle | undefined
+  if (handle && selected.value) {
+    drag.value = {
+      id: selected.value.id,
+      sx: p.x,
+      sy: p.y,
+      orig: JSON.stringify(selected.value),
+      kind: 'resize',
+      handle,
+    }
+    return
+  }
   if (mode.value === 'select') {
     selectedId.value = target?.dataset.id ?? null
     if (selected.value)
@@ -228,7 +272,12 @@ function moveEvt(e: PointerEvent) {
   const o = JSON.parse(drag.value.orig) as Item
   const dx = p.x - drag.value.sx
   const dy = p.y - drag.value.sy
-  if (drag.value.kind === 'move') {
+  if (drag.value.kind === 'resize' && drag.value.handle) {
+    // Pictures keep their proportions unless Shift is held; other objects the reverse.
+    const at = handlesOf(o, textWidth.value).find((h) => h.id === drag.value!.handle)
+    const target = at && o.type !== 'text' ? { x: at.x + dx, y: at.y + dy } : p
+    Object.assign(it, resized(o, drag.value.handle, target, (o.type === 'image') !== e.shiftKey))
+  } else if (drag.value.kind === 'move') {
     if ('x' in it && 'x' in o) {
       it.x = o.x + dx
       it.y = o.y + dy
@@ -261,7 +310,7 @@ function upEvt() {
   drag.value = null
   if (!d) return
   const it = items.value.find((i) => i.id === d.id)
-  if (d.kind === 'move' && it && JSON.stringify(it) !== d.orig) {
+  if ((d.kind === 'move' || d.kind === 'resize') && it && JSON.stringify(it) !== d.orig) {
     // record the pre-move state for undo
     undoStack.value.push(JSON.stringify(items.value.map((i) => (i.id === d.id ? JSON.parse(d.orig) : i))))
     redoStack.value = []
@@ -431,6 +480,7 @@ function lines(s: string) {
           >
             <template #default="{ width, height }">
               <svg
+                ref="canvas"
                 class="absolute inset-0 touch-none"
                 style="pointer-events: auto"
                 :class="mode === 'select' ? 'cursor-default' : 'cursor-crosshair'"
@@ -548,6 +598,20 @@ function lines(s: string) {
                   stroke="#2563eb"
                   stroke-dasharray="4 2"
                   pointer-events="none"
+                />
+                <rect
+                  v-for="h in handles"
+                  :key="h.id"
+                  :data-handle="h.id"
+                  :data-testid="`handle-${h.id}`"
+                  :x="h.x - 5 / scale"
+                  :y="h.y - 5 / scale"
+                  :width="10 / scale"
+                  :height="10 / scale"
+                  :style="{ cursor: cursors[h.id] }"
+                  fill="#fff"
+                  stroke="#2563eb"
+                  :stroke-width="1.5 / scale"
                 />
               </svg>
             </template>

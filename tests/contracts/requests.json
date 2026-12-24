@@ -41,7 +41,10 @@
     },
     "mode": {
       "mode": "ranges",
-      "ranges": ["1-2", "3-"]
+      "ranges": [
+        "1-2",
+        "3-"
+      ]
     },
     "output": "d"
   },
@@ -149,7 +152,10 @@
   },
   {
     "tool": "images-to-pdf",
-    "images": ["img1", "img2"],
+    "images": [
+      "img1",
+      "img2"
+    ],
     "options": {
       "pageSize": {
         "kind": "a4"
@@ -236,7 +242,9 @@
     },
     "userPassword": "abcd",
     "ownerPassword": "efgh",
-    "allow": ["print"],
+    "allow": [
+      "print"
+    ],
     "output": "o"
   },
   {
@@ -253,7 +261,10 @@
       "fileId": "f1"
     },
     "ownerPassword": "abcd",
-    "allow": ["print", "fillForms"],
+    "allow": [
+      "print",
+      "fillForms"
+    ],
     "output": "o"
   },
   {
@@ -290,7 +301,11 @@
         "kind": "text",
         "text": "X",
         "size": 40,
-        "color": [1, 0, 0]
+        "color": [
+          1,
+          0,
+          0
+        ]
       },
       "opacity": 0.3,
       "angle": 45,
@@ -332,7 +347,11 @@
       "placement": "bottom-center",
       "margin": 24,
       "size": 10,
-      "color": [0, 0, 0],
+      "color": [
+        0,
+        0,
+        0
+      ],
       "pages": ""
     },
     "output": "o"
@@ -351,7 +370,11 @@
       "footerRight": "",
       "margin": 20,
       "size": 9,
-      "color": [0, 0, 0],
+      "color": [
+        0,
+        0,
+        0
+      ],
       "pages": ""
     },
     "output": "o"
@@ -362,7 +385,12 @@
       "fileId": "f1"
     },
     "options": {
-      "rect": [10, 10, 300, 400],
+      "rect": [
+        10,
+        10,
+        300,
+        400
+      ],
       "pages": ""
     },
     "output": "o"
@@ -387,10 +415,19 @@
       "mark": {
         "kind": "typed",
         "text": "Name",
-        "color": [0, 0, 0]
+        "color": [
+          0,
+          0,
+          0
+        ]
       },
       "page": 1,
-      "rect": [10, 10, 100, 40]
+      "rect": [
+        10,
+        10,
+        100,
+        40
+      ]
     },
     "image": null,
     "output": "o"
@@ -405,7 +442,12 @@
         "kind": "image"
       },
       "page": 1,
-      "rect": [10, 10, 100, 40]
+      "rect": [
+        10,
+        10,
+        100,
+        40
+      ]
     },
     "image": {
       "kind": "data",
@@ -426,7 +468,11 @@
         "y": 10,
         "text": "hi",
         "size": 12,
-        "color": [0, 0, 0]
+        "color": [
+          0,
+          0,
+          0
+        ]
       },
       {
         "type": "shape",
@@ -436,7 +482,11 @@
         "y": 2,
         "width": 3,
         "height": 4,
-        "stroke": [1, 0, 0],
+        "stroke": [
+          1,
+          0,
+          0
+        ],
         "fill": null,
         "strokeWidth": 1,
         "opacity": 1
@@ -446,10 +496,20 @@
         "page": 1,
         "shape": "ink",
         "points": [
-          [1, 2],
-          [3, 4]
+          [
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ]
         ],
-        "stroke": [0, 0, 0],
+        "stroke": [
+          0,
+          0,
+          0
+        ],
         "fill": null
       },
       {
@@ -468,7 +528,11 @@
         "y": 0,
         "width": 10,
         "height": 10,
-        "color": [1, 1, 0]
+        "color": [
+          1,
+          1,
+          0
+        ]
       },
       {
         "type": "note",
@@ -476,7 +540,11 @@
         "x": 0,
         "y": 0,
         "text": "c",
-        "color": [1, 1, 0]
+        "color": [
+          1,
+          1,
+          0
+        ]
       }
     ],
     "images": [
@@ -520,8 +588,11 @@
           "height": 10
         }
       ],
-      "terms": ["secret"],
-      "dpi": 200
+      "terms": [
+        "secret"
+      ],
+      "dpi": 200,
+      "keepText": true
     },
     "output": "o"
   },
@@ -553,7 +624,9 @@
   },
   {
     "tool": "image-to-text",
-    "images": ["img"],
+    "images": [
+      "img"
+    ],
     "languages": "eng",
     "output": "o"
   },
@@ -617,7 +690,23 @@
     "options": {
       "pages": "1-2",
       "content": "tables",
-      "sheets": "perTable"
+      "sheets": "perTable",
+      "tables": [
+        {
+          "page": 1,
+          "x": 10,
+          "y": 10,
+          "width": 200,
+          "height": 100,
+          "columns": [
+            80,
+            120.5
+          ]
+        }
+      ],
+      "manualPages": [
+        1
+      ]
     },
     "output": "o"
   },
@@ -642,7 +731,18 @@
     "options": {
       "reason": "Approved",
       "location": "",
-      "contactInfo": ""
+      "contactInfo": "",
+      "stamp": {
+        "page": 1,
+        "rect": [
+          10,
+          10,
+          200,
+          70
+        ],
+        "title": "Digitally signed by"
+      },
+      "timestampUrl": "http://timestamp.example.test"
     },
     "output": "o"
   }

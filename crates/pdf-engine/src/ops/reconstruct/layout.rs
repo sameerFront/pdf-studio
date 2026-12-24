@@ -73,6 +73,24 @@ pub struct Table {
     pub cells: Vec<Vec<Vec<Line>>>,
     pub ruled: bool,
     pub rtl: bool,
+    /// Merged cells (visual column order); their text is in the top-left cell.
+    pub spans: Vec<Span>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Span {
+    pub row: usize,
+    pub col: usize,
+    pub rows: usize,
+    pub cols: usize,
+}
+
+impl Table {
+    /// Spans in logical column order (right-to-left tables start at the rightmost column).
+    pub fn logical_spans(&self) -> Vec<Span> {
+        let n = self.col_widths.len();
+        self.spans.iter().map(|s| if self.rtl { Span { col: n - s.col - s.cols, ..*s } } else { *s }).collect()
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -158,6 +176,11 @@ fn line_from(mut words: Vec<Word>) -> Option<Line> {
 
 /// Rows of characters sharing a text line band, each split into line segments at
 /// large gaps (columns / table cells).
+/// All words of a page (for a text layer).
+pub fn words_of(p: &PageData) -> Vec<Word> {
+    rows_and_segments(&p.chars).into_iter().flatten().flat_map(|l| l.words).collect()
+}
+
 fn rows_and_segments(chars: &[RChar]) -> Vec<Vec<Line>> {
     let mut order: Vec<&RChar> = chars.iter().filter(|c| c.r.h() > 0.1 && !(c.space && c.r.w() <= 0.0)).collect();
     order.sort_by(|a, b| a.r.cy().total_cmp(&b.r.cy()));
@@ -298,7 +321,68 @@ fn lines_of(words: Vec<Word>) -> Vec<Line> {
     rows.into_iter().filter_map(line_from).collect()
 }
 
-fn table_from_grid(xs: &[f32], ys: &[f32], lines: &mut Vec<Line>) -> Table {
+/// Is at least half of the segment a..b at position `at` drawn (possibly in pieces)?
+fn drawn(rules: &[(f32, f32, f32)], at: f32, a: f32, b: f32) -> bool {
+    let mut iv: Vec<(f32, f32)> =
+        rules.iter().filter(|r| (r.0 - at).abs() <= 3.0).map(|r| (r.1.max(a), r.2.min(b))).filter(|i| i.1 > i.0).collect();
+    iv.sort_by(|x, y| x.0.total_cmp(&y.0));
+    let (mut covered, mut end) = (0.0, a);
+    for (s, e) in iv {
+        covered += (e - s.max(end)).max(0.0);
+        end = end.max(e);
+    }
+    covered >= 0.5 * (b - a)
+}
+
+/// Cells that are not separated by a drawn line form one merged cell, if they fill a
+/// rectangle.
+fn merged_cells(xs: &[f32], ys: &[f32], p: &PageData) -> Vec<Span> {
+    let (nr, nc) = (ys.len() - 1, xs.len() - 1);
+    let mut seen = vec![vec![false; nc]; nr];
+    let mut out = Vec::new();
+    for r in 0..nr {
+        for c in 0..nc {
+            if seen[r][c] {
+                continue;
+            }
+            seen[r][c] = true;
+            let mut group = vec![(r, c)];
+            let mut k = 0;
+            while k < group.len() {
+                let (gr, gc) = group[k];
+                k += 1;
+                let mut join = |nr: usize, nc: usize| {
+                    if !seen[nr][nc] {
+                        seen[nr][nc] = true;
+                        group.push((nr, nc));
+                    }
+                };
+                if gc + 1 < nc && !drawn(&p.vrules, xs[gc + 1], ys[gr], ys[gr + 1]) {
+                    join(gr, gc + 1);
+                }
+                if gc > 0 && !drawn(&p.vrules, xs[gc], ys[gr], ys[gr + 1]) {
+                    join(gr, gc - 1);
+                }
+                if gr + 1 < nr && !drawn(&p.hrules, ys[gr + 1], xs[gc], xs[gc + 1]) {
+                    join(gr + 1, gc);
+                }
+                if gr > 0 && !drawn(&p.hrules, ys[gr], xs[gc], xs[gc + 1]) {
+                    join(gr - 1, gc);
+                }
+            }
+            let (r0, r1) = (group.iter().map(|g| g.0).min().unwrap_or(r), group.iter().map(|g| g.0).max().unwrap_or(r));
+            let (c0, c1) = (group.iter().map(|g| g.1).min().unwrap_or(c), group.iter().map(|g| g.1).max().unwrap_or(c));
+            let s = Span { row: r0, col: c0, rows: r1 - r0 + 1, cols: c1 - c0 + 1 };
+            let whole_table = s.rows == nr && s.cols == nc;
+            if group.len() > 1 && group.len() == s.rows * s.cols && !whole_table {
+                out.push(s);
+            }
+        }
+    }
+    out
+}
+
+fn table_from_grid(xs: &[f32], ys: &[f32], spans: Vec<Span>, lines: &mut Vec<Line>) -> Table {
     let r = Rect::new(xs[0], ys[0], *xs.last().unwrap(), *ys.last().unwrap());
     let mut buckets: Vec<Vec<Vec<Word>>> = vec![vec![Vec::new(); xs.len() - 1]; ys.len() - 1];
     let mut keep = Vec::new();
@@ -309,6 +393,8 @@ fn table_from_grid(xs: &[f32], ys: &[f32], lines: &mut Vec<Line>) -> Table {
         }
         for w in l.words {
             if let (Some(ri), Some(ci)) = (slot(ys, w.r.cy()), slot(xs, w.r.cx())) {
+                let inside = |s: &&Span| (s.row..s.row + s.rows).contains(&ri) && (s.col..s.col + s.cols).contains(&ci);
+                let (ri, ci) = spans.iter().find(inside).map_or((ri, ci), |s| (s.row, s.col));
                 buckets[ri][ci].push(w);
             }
         }
@@ -316,7 +402,7 @@ fn table_from_grid(xs: &[f32], ys: &[f32], lines: &mut Vec<Line>) -> Table {
     *lines = keep;
     let cells: Vec<Vec<Vec<Line>>> = buckets.into_iter().map(|row| row.into_iter().map(lines_of).collect()).collect();
     let rtl = table_rtl(&cells);
-    Table { r, col_widths: xs.windows(2).map(|w| w[1] - w[0]).collect(), cells, ruled: true, rtl }
+    Table { r, col_widths: xs.windows(2).map(|w| w[1] - w[0]).collect(), cells, ruled: true, rtl, spans }
 }
 
 fn table_rtl(cells: &[Vec<Vec<Line>>]) -> bool {
@@ -338,7 +424,7 @@ fn aligned_tables(rows: &mut Vec<Vec<Line>>, page_w: f32) -> Vec<Table> {
     let mut i = 0;
     while i < rows.len() {
         let mut j = i;
-        while j < rows.len() && rows[j].len() >= 2 {
+        while j < rows.len() && (rows[j].len() >= 2 || (j > i && is_continuation(&rows[j - 1], &rows[j]))) {
             if j > i {
                 let gap = rows[j][0].r.y0 - rows[j - 1].iter().map(|l| l.r.y1).fold(f32::MIN, f32::max);
                 if gap > 2.5 * rows[j][0].size {
@@ -347,16 +433,60 @@ fn aligned_tables(rows: &mut Vec<Vec<Line>>, page_w: f32) -> Vec<Table> {
             }
             j += 1;
         }
-        if j - i >= 3 {
+        if rows[i..j].iter().filter(|r| r.len() >= 2).count() >= 3 {
             if let Some(t) = try_table(&rows[i..j], page_w) {
                 tables.push(t);
                 rows.drain(i..j);
                 continue;
             }
+            // Without the single-cell rows, up to the first of them.
+            j = (i..j).find(|&k| rows[k].len() < 2).unwrap_or(j);
+            if j - i >= 3 {
+                if let Some(t) = try_table(&rows[i..j], page_w) {
+                    tables.push(t);
+                    rows.drain(i..j);
+                    continue;
+                }
+            }
         }
         i = j.max(i + 1);
     }
     tables
+}
+
+/// Second line of a wrapped cell: directly below the previous line, without row spacing.
+fn is_continuation(prev: &[Line], row: &[Line]) -> bool {
+    row_gap(prev, row) < 0.45 * row[0].size
+}
+
+fn row_gap(prev: &[Line], row: &[Line]) -> f32 {
+    let top = row.iter().map(|l| l.r.cy()).fold(f32::MAX, f32::min);
+    let above = prev.iter().map(|l| l.r.cy()).fold(f32::MIN, f32::max);
+    top - above - row[0].size.max(prev[0].size)
+}
+
+/// Join wrapped lines to the row above: rows that are not full, start no new entry in the
+/// first column and follow clearly closer than complete rows do.
+fn join_wrapped(rows: &[Vec<Line>], mut cells: Vec<Vec<Vec<Line>>>) -> Vec<Vec<Vec<Line>>> {
+    let rtl = table_rtl(&cells);
+    let starts = |c: &[Vec<Line>]| !(if rtl { c.last() } else { c.first() }).is_none_or(Vec::is_empty);
+    let full: Vec<f32> = (1..rows.len()).filter(|&k| starts(&cells[k])).map(|k| row_gap(&rows[k - 1], &rows[k])).collect();
+    if full.is_empty() {
+        return cells;
+    }
+    let normal = median(full);
+    let mut out: Vec<Vec<Vec<Line>>> = Vec::new();
+    for (k, row) in cells.drain(..).enumerate() {
+        let wrapped = k > 0 && !starts(&row) && {
+            let gap = row_gap(&rows[k - 1], &rows[k]);
+            gap < 0.45 * rows[k][0].size && gap < normal - 0.25 * rows[k][0].size
+        };
+        match out.last_mut() {
+            Some(prev) if wrapped => prev.iter_mut().zip(row).for_each(|(p, c)| p.extend(c)),
+            _ => out.push(row),
+        }
+    }
+    out
 }
 
 fn try_table(rows: &[Vec<Line>], page_w: f32) -> Option<Table> {
@@ -390,6 +520,11 @@ fn try_table(rows: &[Vec<Line>], page_w: f32) -> Option<Table> {
         }
         cells.push(out);
     }
+    let cells = join_wrapped(rows, cells);
+    // A row left with a single cell is a caption or a sentence, not part of a table.
+    if cells.iter().any(|r| r.iter().filter(|c| !c.is_empty()).count() < 2) {
+        return None;
+    }
     let r = segs.iter().skip(1).fold(segs[0].r, |a, s| a.union(&s.r));
     let mut col_widths: Vec<f32> = Vec::new();
     for (k, c) in cols.iter().enumerate() {
@@ -398,7 +533,7 @@ fn try_table(rows: &[Vec<Line>], page_w: f32) -> Option<Table> {
         col_widths.push((end - start).max(c.1 - c.0).max(12.0));
     }
     let rtl = table_rtl(&cells);
-    Some(Table { r, col_widths, cells, ruled: false, rtl })
+    Some(Table { r, col_widths, cells, ruled: false, rtl, spans: Vec::new() })
 }
 
 // ───────────── reading order (recursive XY-cut)
@@ -607,9 +742,49 @@ fn paragraphs(lines: Vec<Line>, body: f32) -> Vec<Para> {
         .collect()
 }
 
+#[derive(Debug, Clone, Default)]
 pub struct Options {
     /// Detect tables from aligned text without ruling lines.
     pub aligned_tables: bool,
+    /// Table areas with column boundaries set by the user: replaces every detection.
+    pub manual: Option<Vec<ManualGrid>>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ManualGrid {
+    pub r: Rect,
+    /// Inner column boundaries (x, display points).
+    pub columns: Vec<f32>,
+}
+
+/// Table from a user-defined area: rows follow the drawn lines when there are any,
+/// otherwise every text line is a row.
+fn manual_table(m: &ManualGrid, p: &PageData, lines: &mut Vec<Line>) -> Option<Table> {
+    let mut xs: Vec<f32> = m.columns.iter().copied().filter(|x| *x > m.r.x0 + 1.0 && *x < m.r.x1 - 1.0).collect();
+    xs.extend([m.r.x0, m.r.x1]);
+    let xs = dedup(xs, 1.0);
+    // The border of the table itself, a little inside a hand-drawn area, is not a row.
+    let inside = |y: f32| y > m.r.y0 + 8.0 && y < m.r.y1 - 8.0;
+    let mut ys: Vec<f32> = p.hrules.iter().map(|h| h.0).filter(|&y| inside(y) && drawn(&p.hrules, y, m.r.x0, m.r.x1)).collect();
+    if ys.is_empty() {
+        let words: Vec<Word> = lines.iter().flat_map(|l| l.words.clone()).filter(|w| m.r.contains_point(w.r.cx(), w.r.cy(), 0.0)).collect();
+        let rows = lines_of(words);
+        ys = rows.windows(2).map(|w| (w[0].r.cy() + w[1].r.cy()) / 2.0).collect();
+    }
+    ys.extend([m.r.y0, m.r.y1]);
+    let ys = dedup(ys, 1.0);
+    if xs.len() < 2 || ys.len() < 2 {
+        return None;
+    }
+    // Lines that reach out of the area are split, so that the outside part is kept as text.
+    let mut parts = Vec::new();
+    for l in lines.drain(..) {
+        let (a, b): (Vec<Word>, Vec<Word>) = l.words.into_iter().partition(|w| m.r.contains_point(w.r.cx(), w.r.cy(), 0.0));
+        parts.extend([a, b].into_iter().filter_map(line_from));
+    }
+    *lines = parts;
+    let t = table_from_grid(&xs, &ys, Vec::new(), lines);
+    t.cells.iter().flatten().any(|c| !c.is_empty()).then_some(t)
 }
 
 /// Analyse one page.
@@ -624,13 +799,17 @@ pub fn analyze(p: &PageData, opts: &Options) -> Layout {
     let mut tables: Vec<Table> = Vec::new();
     // Ruled tables first (most reliable), then aligned ones from the remaining rows.
     let mut lines: Vec<Line> = rows.iter().flatten().cloned().collect();
-    for (xs, ys) in ruled_grids(p) {
-        let t = table_from_grid(&xs, &ys, &mut lines);
+    for m in opts.manual.iter().flatten() {
+        tables.extend(manual_table(m, p, &mut lines));
+    }
+    let grids = if opts.manual.is_some() { Vec::new() } else { ruled_grids(p) };
+    for (xs, ys) in grids {
+        let t = table_from_grid(&xs, &ys, merged_cells(&xs, &ys, p), &mut lines);
         if t.cells.iter().flatten().any(|c| !c.is_empty()) {
             tables.push(t);
         }
     }
-    if opts.aligned_tables {
+    if opts.aligned_tables && opts.manual.is_none() {
         // Rebuild rows from the lines not claimed by ruled tables.
         let mut remaining: Vec<Vec<Line>> = Vec::new();
         for row in rows.drain(..) {
@@ -728,7 +907,7 @@ mod tests {
             chars.extend(text_line(&format!("right line {i}"), 320.0, *y, i * 100 + 50));
         }
         let p = PageData { w: 600.0, h: 800.0, chars, ..Default::default() };
-        let l = analyze(&p, &Options { aligned_tables: false });
+        let l = analyze(&p, &Options::default());
         let texts: Vec<String> = l
             .blocks
             .iter()
@@ -763,10 +942,100 @@ mod tests {
             chars.extend(text_line("ok", 300.0, *y, r * 100 + 60));
         }
         let p = PageData { w: 600.0, h: 800.0, chars, ..Default::default() };
-        let l = analyze(&p, &Options { aligned_tables: true });
+        let l = analyze(&p, &Options { aligned_tables: true, manual: None });
         let t = l.blocks.iter().find_map(|b| if let Block::Table(t) = b { Some(t) } else { None }).expect("table");
         assert_eq!((t.cells.len(), t.cells[0].len()), (4, 3));
         assert_eq!(t.cells[2][1][0].text(), "20");
+    }
+
+    #[test]
+    fn wrapped_cells_join_their_row_only_when_rows_are_spaced() {
+        let build = |step: f32, wrap: f32| {
+            let mut chars = Vec::new();
+            for r in 0..4 {
+                let y = 100.0 + r as f32 * step;
+                chars.extend(text_line(&format!("Item{r}"), 50.0, y, r * 100));
+                chars.extend(text_line("long text", 200.0, y, r * 100 + 30));
+                chars.extend(text_line("7", 350.0, y, r * 100 + 60));
+                if r == 1 {
+                    chars.extend(text_line("goes on", 200.0, y + wrap, r * 100 + 40));
+                }
+            }
+            let p = PageData { w: 600.0, h: 800.0, chars, ..Default::default() };
+            let l = analyze(&p, &Options { aligned_tables: true, manual: None });
+            l.blocks.iter().find_map(|b| if let Block::Table(t) = b { Some(t.clone()) } else { None })
+        };
+        let t = build(30.0, 12.0).expect("table");
+        assert_eq!(t.cells.len(), 4);
+        assert_eq!(t.cells[1][1].iter().map(|l| l.text()).collect::<Vec<_>>(), ["long text", "goes on"]);
+        // Evenly spaced rows with an empty first cell stay separate rows.
+        let mut chars = Vec::new();
+        for (r, y) in [100.0f32, 114.0, 128.0, 142.0].iter().enumerate() {
+            if r != 2 {
+                chars.extend(text_line("Item", 50.0, *y, r * 100));
+            }
+            chars.extend(text_line("text", 200.0, *y, r * 100 + 30));
+            chars.extend(text_line("7", 350.0, *y, r * 100 + 60));
+        }
+        let p = PageData { w: 600.0, h: 800.0, chars, ..Default::default() };
+        let l = analyze(&p, &Options { aligned_tables: true, manual: None });
+        let rows = l.blocks.iter().find_map(|b| if let Block::Table(t) = b { Some(t.cells.len()) } else { None });
+        assert_eq!(rows, Some(4));
+    }
+
+    fn grid_page(skip_v: &[(usize, usize)], skip_h: &[(usize, usize)]) -> PageData {
+        // 3 columns x 3 rows of 100 x 20 at (50, 100); skipped segments are not drawn.
+        let mut p = PageData { w: 600.0, h: 800.0, ..Default::default() };
+        for r in 0..3 {
+            for c in 0..3 {
+                let (x, y) = (50.0 + c as f32 * 100.0, 100.0 + r as f32 * 20.0);
+                p.chars.extend(text_line(&format!("r{r}c{c}"), x + 10.0, y + 4.0, r * 300 + c * 100));
+            }
+        }
+        for r in 0..=3 {
+            for c in 0..3 {
+                if !skip_h.contains(&(r, c)) {
+                    p.hrules.push((100.0 + r as f32 * 20.0, 50.0 + c as f32 * 100.0, 150.0 + c as f32 * 100.0));
+                }
+            }
+        }
+        for c in 0..=3 {
+            for r in 0..3 {
+                if !skip_v.contains(&(r, c)) {
+                    p.vrules.push((50.0 + c as f32 * 100.0, 100.0 + r as f32 * 20.0, 120.0 + r as f32 * 20.0));
+                }
+            }
+        }
+        p
+    }
+
+    #[test]
+    fn missing_lines_make_merged_cells() {
+        // Row 0: columns 0-1 merged; column 2: rows 1-2 merged.
+        let l = analyze(&grid_page(&[(0, 1)], &[(2, 2)]), &Options::default());
+        let t = l.blocks.iter().find_map(|b| if let Block::Table(t) = b { Some(t) } else { None }).expect("table");
+        assert_eq!(t.spans, vec![Span { row: 0, col: 0, rows: 1, cols: 2 }, Span { row: 1, col: 2, rows: 2, cols: 1 }]);
+        assert_eq!(t.cells[0][0][0].text(), "r0c0 r0c1");
+        assert!(t.cells[0][1].is_empty() && t.cells[2][2].is_empty());
+        // An L-shaped group is not a cell: left as a normal grid.
+        let l = analyze(&grid_page(&[(0, 1)], &[(1, 0)]), &Options::default());
+        let t = l.blocks.iter().find_map(|b| if let Block::Table(t) = b { Some(t) } else { None }).expect("table");
+        assert!(t.spans.is_empty());
+        assert_eq!(t.cells[1][0][0].text(), "r1c0");
+    }
+
+    #[test]
+    fn manual_columns_replace_detection() {
+        let mut p = grid_page(&[], &[]);
+        p.chars.extend(text_line("Caption", 50.0, 60.0, 5000));
+        let manual = ManualGrid { r: Rect::new(45.0, 95.0, 355.0, 165.0), columns: vec![250.0] };
+        let l = analyze(&p, &Options { aligned_tables: true, manual: Some(vec![manual]) });
+        let t = l.blocks.iter().find_map(|b| if let Block::Table(t) = b { Some(t) } else { None }).expect("table");
+        assert_eq!((t.cells.len(), t.cells[0].len()), (3, 2));
+        assert_eq!(t.cells[2][0][0].text(), "r2c0 r2c1");
+        assert!(l.blocks.iter().any(|b| matches!(b, Block::Para(p) if p.lines[0].text() == "Caption")));
+        let none = analyze(&p, &Options { aligned_tables: true, manual: Some(vec![]) });
+        assert!(!none.blocks.iter().any(|b| matches!(b, Block::Table(_))));
     }
 
     #[test]
@@ -782,7 +1051,7 @@ mod tests {
         chars.extend(text_line("and continues", 50.0, 113.0, 200));
         chars.extend(text_line("second paragraph", 50.0, 150.0, 300));
         let p = PageData { w: 600.0, h: 800.0, chars, ..Default::default() };
-        let l = analyze(&p, &Options { aligned_tables: false });
+        let l = analyze(&p, &Options::default());
         let paras: Vec<&Para> = l.blocks.iter().filter_map(|b| if let Block::Para(p) = b { Some(p) } else { None }).collect();
         assert_eq!(paras.len(), 3);
         assert_eq!(paras[0].heading, 1);

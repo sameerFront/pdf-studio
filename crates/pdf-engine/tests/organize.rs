@@ -39,6 +39,26 @@ fn merge_with_ranges_and_unicode_paths() {
 }
 
 #[test]
+fn merge_combines_bookmarks_grouped_by_file() {
+    use pdf_engine::ops::outline::{self, Bookmark};
+    let env = Env::new();
+    let q = qpdf();
+    let mark = |t: &str, p: u32, children: Vec<Bookmark>| Bookmark { title: t.into(), page: Some(p), children };
+    let plain = env.write("a0.pdf", &fixtures::labeled("A", 3));
+    let a = env.path("تقرير.pdf");
+    outline::write(&plain, &a, &[mark("الفصل ١", 1, vec![mark("Part", 2, vec![])]), mark("Dropped", 3, vec![])]).unwrap();
+    let b = env.write("B.pdf", &fixtures::labeled("B", 1));
+    let out = env.path("m.pdf");
+    let inputs = [MergeInput { source: src(&b), pages: None }, MergeInput { source: src(&a), pages: Some("2,1".into()) }];
+    let r = organize::merge(&q, &inputs, &out, &env.ctx).unwrap();
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    verify_pdf(&q, &out, None, Some(3), &env.ctx).unwrap();
+    assert_eq!(labels(&out, None), vec!["B1", "A2", "A1"]);
+    let got = outline::read(&lopdf::Document::load(&out).unwrap());
+    assert_eq!(got, vec![mark("B", 1, vec![]), mark("تقرير", 2, vec![mark("الفصل ١", 3, vec![mark("Part", 2, vec![])])])]);
+}
+
+#[test]
 fn merge_rejects_invalid_range_and_single_input() {
     let env = Env::new();
     let q = qpdf();

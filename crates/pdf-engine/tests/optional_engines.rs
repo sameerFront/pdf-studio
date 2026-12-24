@@ -288,3 +288,77 @@ fn office_documents_convert_with_libreoffice() {
     let csv = env.write("x.csv", b"a,b");
     assert_eq!(office::office_to_pdf(&so, &csv, &env.path("c.pdf"), &env.ctx).unwrap_err().code(), "UNSUPPORTED_FORMAT");
 }
+
+/// Minimal OOXML package for tests.
+fn package(path: &std::path::Path, parts: &[(&str, &str)]) {
+    use std::io::Write;
+    let mut z = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
+    for (name, body) in parts {
+        z.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
+        z.write_all(body.as_bytes()).unwrap();
+    }
+    z.finish().unwrap();
+}
+
+#[test]
+fn powerpoint_converts_and_office_documents_cannot_reach_the_network() {
+    let Some(so) = engines().soffice.clone() else {
+        eprintln!("SKIPPED (engine missing): LibreOffice");
+        return;
+    };
+    const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    const PKG: &str = "http://schemas.openxmlformats.org/package/2006";
+    const NS: &str = r#"xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main""#;
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let url = format!("http://127.0.0.1:{}/tracker.png", listener.local_addr().unwrap().port());
+    let slide = |text: &str| {
+        format!(
+            r#"<?xml version="1.0"?><p:sld {NS}><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="T"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="900000" y="900000"/><a:ext cx="6000000" cy="900000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr><p:txBody><a:bodyPr/><a:p><a:r><a:rPr lang="en-US" sz="2800"/><a:t>{text}</a:t></a:r></a:p></p:txBody></p:sp><p:pic><p:nvPicPr><p:cNvPr id="3" name="P"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:link="rId9"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="900000" y="2500000"/><a:ext cx="900000" cy="900000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic></p:spTree></p:cSld></p:sld>"#
+        )
+    };
+    let rels = format!(
+        r#"<Relationships xmlns="{PKG}/relationships"><Relationship Id="rId9" Type="{REL}/image" Target="{url}" TargetMode="External"/></Relationships>"#
+    );
+    let env = Env::new();
+    let deck = env.path("deck.pptx");
+    package(
+        &deck,
+        &[
+            (
+                "[Content_Types].xml",
+                &format!(
+                    r#"<Types xmlns="{PKG}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slides/slide1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/><Override PartName="/ppt/slides/slide2.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/></Types>"#
+                ),
+            ),
+            (
+                "_rels/.rels",
+                &format!(
+                    r#"<Relationships xmlns="{PKG}/relationships"><Relationship Id="rId1" Type="{REL}/officeDocument" Target="ppt/presentation.xml"/></Relationships>"#
+                ),
+            ),
+            (
+                "ppt/presentation.xml",
+                &format!(
+                    r#"<p:presentation {NS}><p:sldIdLst><p:sldId id="256" r:id="rId1"/><p:sldId id="257" r:id="rId2"/></p:sldIdLst><p:sldSz cx="9144000" cy="6858000"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>"#
+                ),
+            ),
+            (
+                "ppt/_rels/presentation.xml.rels",
+                &format!(
+                    r#"<Relationships xmlns="{PKG}/relationships"><Relationship Id="rId1" Type="{REL}/slide" Target="slides/slide1.xml"/><Relationship Id="rId2" Type="{REL}/slide" Target="slides/slide2.xml"/></Relationships>"#
+                ),
+            ),
+            ("ppt/slides/slide1.xml", &slide("First slide مرحبا")),
+            ("ppt/slides/slide2.xml", &slide("Second slide")),
+            ("ppt/slides/_rels/slide1.xml.rels", &rels),
+            ("ppt/slides/_rels/slide2.xml.rels", &rels),
+        ],
+    );
+    let out = env.path("deck.pdf");
+    office::office_to_pdf(&so, &deck, &out, &env.ctx).unwrap();
+    let texts = labels(&out, None);
+    assert_eq!(texts.len(), 2, "{texts:?}");
+    assert!(texts[0].contains("First slide") && texts[1].contains("Second slide"), "{texts:?}");
+    assert!(listener.accept().is_err(), "LibreOffice contacted a server named in the document");
+}

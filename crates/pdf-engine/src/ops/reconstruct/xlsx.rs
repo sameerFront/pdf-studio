@@ -3,6 +3,7 @@
 
 use std::path::Path;
 
+use super::layout::Span;
 use super::ooxml::{esc, write_package, XML_DECL};
 use crate::Result;
 
@@ -10,6 +11,8 @@ pub struct Sheet {
     pub name: String,
     pub rows: Vec<Vec<String>>,
     pub rtl: bool,
+    /// Merged cells in logical column order.
+    pub merges: Vec<Span>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -145,7 +148,16 @@ fn sheet_xml(s: &Sheet) -> String {
         }
         x.push_str("</row>");
     }
-    x.push_str("</sheetData></worksheet>");
+    x.push_str("</sheetData>");
+    if !s.merges.is_empty() {
+        x.push_str(&format!(r#"<mergeCells count="{}">"#, s.merges.len()));
+        for m in &s.merges {
+            let end = format!("{}{}", col_name(m.col + m.cols - 1), m.row + m.rows);
+            x.push_str(&format!(r#"<mergeCell ref="{}{}:{end}"/>"#, col_name(m.col), m.row + 1));
+        }
+        x.push_str("</mergeCells>");
+    }
+    x.push_str("</worksheet>");
     x
 }
 

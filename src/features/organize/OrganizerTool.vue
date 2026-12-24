@@ -33,25 +33,22 @@ const key = () => `t${++counter}`
 useDropTarget((f) => void addFiles(f))
 
 async function addFiles(files?: Parameters<typeof inputs.add>[0]) {
-  const before = new Set(inputs.items.value.map((i) => i.key))
   if (files) await inputs.add(files)
   else await inputs.pick()
-  for (const it of inputs.items.value.filter((i) => !before.has(i.key))) appendInput(it.key)
 }
 
-function appendInput(itemKey: string) {
-  const it = inputs.items.value.find((i) => i.key === itemKey)
-  if (!it?.info?.pageCount) return
-  for (let p = 1; p <= it.info.pageCount; p++)
-    tiles.value.push({ key: key(), kind: 'source', fileId: it.file.id, page: p, rotate: 0 })
-}
-// Inputs unlocked later (password) get their pages once their page count is known.
+// Every input adds its pages once, as soon as its page count is known (for protected
+// files that is after unlocking).
+const added = new Set<string>()
 watch(
   () => inputs.items.value.map((i) => `${i.key}:${i.info?.pageCount ?? 0}`).join(','),
   () => {
-    for (const it of inputs.items.value)
-      if (it.info?.pageCount && !tiles.value.some((x) => x.kind === 'source' && x.fileId === it.file.id))
-        appendInput(it.key)
+    for (const it of inputs.items.value) {
+      if (!it.info?.pageCount || added.has(it.key)) continue
+      added.add(it.key)
+      for (let p = 1; p <= it.info.pageCount; p++)
+        tiles.value.push({ key: key(), kind: 'source', fileId: it.file.id, page: p, rotate: 0 })
+    }
   },
 )
 

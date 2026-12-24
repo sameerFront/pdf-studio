@@ -12,6 +12,7 @@ mod ocr_arabic;
 pub mod office;
 pub mod optimize;
 pub mod organize;
+pub mod outline;
 pub mod overlay;
 pub mod pdfa;
 pub mod reconstruct;

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import { FolderOutput, Play, TriangleAlert } from '@lucide/vue'
@@ -11,7 +11,7 @@ import OptionsForm from './OptionsForm.vue'
 import { useInputs } from '@/composables/useInputs'
 import { useToolRun } from '@/composables/useToolRun'
 import { useDropTarget } from '@/stores/drop'
-import { defaultValues, type ToolDefinition, type Values } from '@/tools/registry'
+import { defaultValues, type PanelData, type ToolDefinition, type Values } from '@/tools/registry'
 import { toAppError } from '@/services/api'
 import type { FileRef } from '@/types/contracts'
 
@@ -22,6 +22,16 @@ const runner = useToolRun(() => props.tool)
 const values = ref<Values>(defaultValues(props.tool))
 const extra = ref<Record<string, FileRef | undefined>>({})
 const form = ref<InstanceType<typeof OptionsForm> | null>(null)
+
+const panels = {
+  stamp: defineAsyncComponent(() => import('@/features/edit/StampPanel.vue')),
+  tables: defineAsyncComponent(() => import('@/features/convert/TablesPanel.vue')),
+}
+const panelData = ref<PanelData>({})
+const panelInput = computed(() => {
+  const i = inputs.items.value[0]
+  return props.tool.panel && i && !i.loading && !i.errorKey ? i : null
+})
 
 useDropTarget(async (files) => {
   const rejected = await inputs.add(files)
@@ -58,6 +68,7 @@ const blockers = computed(() => {
   if (inputs.items.value.length < needInputs.value)
     b.push(t('validation.needInputs', { n: needInputs.value }))
   b.push(...formErrors.value)
+  if (panelData.value.blocked) b.push(panelData.value.blocked)
   if (!runner.output.value) b.push(t('validation.needOutput'))
   return b
 })
@@ -83,6 +94,7 @@ async function start() {
     values: values.value,
     inputs: inputs.items.value.map((i) => ({ file: i.file, password: i.password, pages: i.pages })),
     extra: extra.value,
+    panel: panelData.value,
     output: runner.output.value.id,
   })
   await runner.run(request)
@@ -105,6 +117,13 @@ async function start() {
         @move="inputs.move"
         @reorder="inputs.reorder"
         @unlock="(it, pw) => inputs.unlock(it, pw)"
+      />
+      <component
+        :is="panels[tool.panel]"
+        v-if="tool.panel && panelInput && available"
+        v-model="panelData"
+        :file-id="panelInput.file.id"
+        :password="panelInput.password"
       />
       <JobProgress v-if="runner.job.value" :job="runner.job.value" @retry="runner.retry" />
     </div>

@@ -272,6 +272,24 @@ impl OverlayWriter {
         Ok(())
     }
 
+    /// Write a word as invisible, selectable text filling the display rect [x, y, w, h].
+    pub fn invisible_word(&mut self, page_id: ObjectId, geom: &PageGeom, r: [f32; 4], text: &str) {
+        let shaped = text_layout::shape_line(text);
+        if shaped.width <= 0.0 || r[2] <= 0.0 || r[3] <= 0.0 {
+            return;
+        }
+        self.fonts.record(&shaped);
+        let (_, dh) = geom.display_size();
+        let (asc, desc) = text_layout::line_metrics();
+        let size = r[3] / (asc - desc);
+        let stretch = r[2] / (shaped.width * size);
+        let mut s = self.begin(geom);
+        s.push_str(&format!("{} 0 0 1 {} {} cm 3 Tr\n", fmt(stretch), fmt(r[0]), fmt(dh - r[1] - asc * size)));
+        s.push_str(&text_layout::draw_line_ops(&shaped, 0.0, 0.0, size, Align::Left));
+        s.push_str("Q\n");
+        self.page(page_id).content.push_str(&s);
+    }
+
     /// Draw a single text line centred on display point (cx, cy) rotated `angle_ccw` degrees
     /// counter-clockwise (watermark convention).
     #[allow(clippy::too_many_arguments)]

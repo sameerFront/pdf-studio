@@ -308,6 +308,7 @@ export type JobRequest =
         areas: { page: number; x: number; y: number; width: number; height: number }[]
         terms: string[]
         dpi: number
+        keepText: boolean
       }
       output: string
     }
@@ -333,7 +334,13 @@ export type JobRequest =
   | {
       tool: 'pdf-to-excel'
       input: InputRef
-      options: { pages: string; content: 'tables' | 'tablesAndText'; sheets: 'perPage' | 'perTable' }
+      options: {
+        pages: string
+        content: 'tables' | 'tablesAndText'
+        sheets: 'perPage' | 'perTable'
+        tables: ManualTable[]
+        manualPages: number[]
+      }
       output: string
     }
   | {
@@ -348,9 +355,41 @@ export type JobRequest =
       /** Read grant for a .pfx/.p12 certificate file. */
       certificate: string
       certificatePassword: string
-      options: { reason: string; location: string; contactInfo: string }
+      options: {
+        reason: string
+        location: string
+        contactInfo: string
+        stamp: SignatureStamp | null
+        timestampUrl: string | null
+      }
       output: string
     }
+
+/** Visible signature; rect in display points [x, y, width, height]. */
+export interface SignatureStamp {
+  page: number
+  rect: [number, number, number, number]
+  title: string
+}
+
+/** Table area in display points with its inner column boundaries. */
+export interface ManualTable {
+  page: number
+  x: number
+  y: number
+  width: number
+  height: number
+  columns: number[]
+}
+
+export interface DetectedTable {
+  x: number
+  y: number
+  width: number
+  height: number
+  columns: number[]
+  rows: string[][]
+}
 
 export interface OcrOptions {
   languages: string
@@ -434,8 +473,10 @@ export interface SignatureReport {
   chainSubjects: string[]
   validity: SignatureValidity
   signerCertExpiredNow: boolean
-  timestamp: 'none' | 'presentNotVerified'
-  revocation: 'notChecked'
+  timestamp: 'none' | 'trusted' | 'untrusted' | 'invalid'
+  timestampTime: string | null
+  timestampAuthority: string | null
+  revocation: 'notChecked' | 'good' | 'revoked' | 'unavailable'
   embeddedRevocationInfo: boolean
   problems: string[]
 }

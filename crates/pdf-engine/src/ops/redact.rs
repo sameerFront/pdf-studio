@@ -6,7 +6,11 @@
 //! objects, metadata, attachments, outlines, forms, JavaScript or hidden layers survive.
 //! The result is verified: PDFium text extraction must be empty and no search term may
 //! appear in any (decompressed) stream of the output. Trade-off (shown to the user):
-//! the output is not searchable and vector quality is lost.
+//! vector quality is lost, and without `keep_text` the output is not searchable.
+//!
+//! `keep_text` adds a *newly written* invisible text layer over the pictures, like OCR
+//! does. It contains only words that do not touch a redaction box and that are really
+//! visible on the page: text hidden behind a cover or in the background colour is dropped.
 
 use std::path::Path;
 
@@ -17,6 +21,9 @@ use serde::Deserialize;
 
 use crate::context::JobContext;
 use crate::error::{EngineError, Result};
+use crate::ops::overlay::OverlayWriter;
+use crate::ops::reconstruct::extract::extract_page;
+use crate::ops::reconstruct::layout::{words_of, Word};
 use crate::ops::OpOutput;
 use crate::qpdf::Secret;
 
@@ -42,6 +49,9 @@ pub struct RedactOptions {
     pub terms: Vec<String>,
     #[serde(default = "default_dpi")]
     pub dpi: f32,
+    /// Keep the remaining visible text selectable (new invisible text layer).
+    #[serde(default)]
+    pub keep_text: bool,
 }
 
 fn default_dpi() -> f32 {
@@ -60,7 +70,7 @@ pub fn redact(input: &Path, password: Option<&Secret>, o: &RedactOptions, out: &
     let geo_pages = geo_doc.get_pages();
     let scale = o.dpi / 72.0;
     let mut found_terms = 0usize;
-    let pages: Vec<(RgbImage, f32, f32)> = crate::pdfium::with(|p| {
+    let pages: Vec<(RgbImage, f32, f32, Vec<Word>)> = crate::pdfium::with(|p| {
         let doc = crate::pdfium::open(p, input, password)?;
         let n = crate::pdfium::page_count(&doc);
         for a in &o.areas {
@@ -106,10 +116,18 @@ pub fn redact(input: &Path, password: Option<&Secret>, o: &RedactOptions, out: &
                 crate::pdfium::RenderOptions { dpi: o.dpi, transparent: false, render_forms: true },
             )?;
             let mut rgb = img.to_rgb8();
-            for r in rects {
-                burn(&mut rgb, r, scale);
+            let words = if o.keep_text {
+                let data = extract_page(&doc, i as i32, false)?;
+                let touches =
+                    |w: &Word| rects.iter().any(|r| w.r.x0 < r[0] + r[2] && w.r.x1 > r[0] && w.r.y0 < r[1] + r[3] && w.r.y1 > r[1]);
+                words_of(&data).into_iter().filter(|w| !touches(w) && is_visible(&rgb, w, scale)).collect()
+            } else {
+                Vec::new()
+            };
+            for r in &rects {
+                burn(&mut rgb, *r, scale);
             }
-            out.push((rgb, dw, dh));
+            out.push((rgb, dw, dh, words));
             ctx.progress(i as u64 + 1, n as u64 * 2);
         }
         Ok(out)
@@ -121,7 +139,7 @@ pub fn redact(input: &Path, password: Option<&Secret>, o: &RedactOptions, out: &
     let mut doc = Document::with_version("1.7");
     let pages_id = doc.new_object_id();
     let mut kids = Vec::new();
-    for (img, w, h) in &pages {
+    for (img, w, h, _) in &pages {
         let (iw, ih) = img.dimensions();
         let mut st = Stream::new(
             dictionary! { "Type" => "XObject", "Subtype" => "Image", "Width" => iw as i64, "Height" => ih as i64, "ColorSpace" => "DeviceRGB", "BitsPerComponent" => 8 },
@@ -143,14 +161,45 @@ pub fn redact(input: &Path, password: Option<&Secret>, o: &RedactOptions, out: &
     doc.objects.insert(pages_id, Object::Dictionary(dictionary! { "Type" => "Pages", "Kids" => kids, "Count" => n as i64 }));
     let cat = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id });
     doc.trailer.set("Root", cat);
+    if o.keep_text {
+        let ids: Vec<_> = doc.get_pages().into_values().collect();
+        let mut layer = OverlayWriter::new();
+        for (id, (_, _, _, words)) in ids.into_iter().zip(&pages) {
+            let geom = crate::ops::overlay::page_geom(&doc, id)?;
+            for w in words {
+                layer.invisible_word(id, &geom, [w.r.x0, w.r.y0, w.r.w(), w.r.h()], &w.text);
+            }
+        }
+        layer.finish(&mut doc)?;
+    }
     doc.save(out).map_err(|e| EngineError::failed("lopdf", e))?;
-    verify_redacted(out, &terms)?;
+    verify_redacted(out, &terms, o.keep_text)?;
     ctx.progress(1, 1);
     Ok(OpOutput::single(
         out,
-        vec!["Redacted pages were converted to images: text is no longer selectable or searchable, and links, forms, bookmarks and metadata were removed.".into()],
+        vec![if o.keep_text {
+            "Pages were converted to images with a new text layer for the words that were not redacted; links, forms, bookmarks and metadata were removed.".into()
+        } else {
+            "Redacted pages were converted to images: text is no longer selectable or searchable, and links, forms, bookmarks and metadata were removed.".into()
+        }],
         n,
     ))
+}
+
+/// Whether the page picture shows anything at the word's place (before redaction).
+fn is_visible(img: &RgbImage, w: &Word, scale: f32) -> bool {
+    let (iw, ih) = img.dimensions();
+    let px = |v: f32, max: u32| ((v * scale).max(0.0) as u32).min(max);
+    let (mut lo, mut hi) = ([255u8; 3], [0u8; 3]);
+    for y in px(w.r.y0, ih)..px(w.r.y1, ih) {
+        for x in px(w.r.x0, iw)..px(w.r.x1, iw) {
+            for (c, v) in img.get_pixel(x, y).0.into_iter().enumerate() {
+                lo[c] = lo[c].min(v);
+                hi[c] = hi[c].max(v);
+            }
+        }
+    }
+    (0..3).any(|c| hi[c].saturating_sub(lo[c]) >= 40)
 }
 
 fn burn(img: &mut RgbImage, r: [f32; 4], scale: f32) {
@@ -166,10 +215,15 @@ fn burn(img: &mut RgbImage, r: [f32; 4], scale: f32) {
     }
 }
 
-/// Independent verification: no extractable text and no term bytes in any stream.
-pub fn verify_redacted(out: &Path, terms: &[String]) -> Result<()> {
+/// Independent verification: no term can be extracted or found in any stream and, without
+/// a new text layer, no text can be extracted at all.
+pub fn verify_redacted(out: &Path, terms: &[String], text_layer: bool) -> Result<()> {
     let texts = crate::pdfium::extract_texts(out, None)?;
-    if texts.iter().any(|t| !t.trim().is_empty()) {
+    let squash = |s: &str| s.to_lowercase().split_whitespace().collect::<String>();
+    if terms.iter().any(|t| texts.iter().any(|page| squash(page).contains(&squash(t)))) {
+        return Err(EngineError::OutputInvalid("a redaction term can still be extracted from the output".into()));
+    }
+    if !text_layer && texts.iter().any(|t| !t.trim().is_empty()) {
         return Err(EngineError::OutputInvalid("redacted output still contains extractable text".into()));
     }
     let doc = Document::load(out)?;

@@ -12,7 +12,7 @@ use crate::error::{EngineError, Result};
 use crate::qpdf::{PageRef, Qpdf, Source};
 use crate::range::{chunk_pages, parse_page_selection, parse_page_set};
 
-use super::OpOutput;
+use super::{outline, OpOutput};
 
 #[derive(Debug, Clone)]
 pub struct MergeInput {
@@ -34,8 +34,39 @@ pub fn merge(q: &Qpdf, inputs: &[MergeInput], out: &Path, ctx: &JobContext) -> R
         plan.extend(sel.into_iter().map(|page| PageRef { source: idx, page, rotate: 0 }));
         ctx.progress(idx as u64 + 1, inputs.len() as u64 + 1);
     }
-    let warnings = q.assemble(&sources, &plan, None, out, ctx)?;
+    let mut warnings = q.assemble(&sources, &plan, None, out, ctx)?;
+    match merge_outlines(inputs, &plan, out, ctx) {
+        Ok(()) => {}
+        Err(EngineError::Cancelled) => return Err(EngineError::Cancelled),
+        // The merged pages are complete without bookmarks.
+        Err(_) => warnings.push("the bookmarks of the documents could not be combined".into()),
+    }
     Ok(OpOutput::single(out, warnings, plan.len() as u32))
+}
+
+/// Combine the bookmarks of all inputs, grouped by file. Nothing is changed when no input
+/// has bookmarks.
+fn merge_outlines(inputs: &[MergeInput], plan: &[PageRef], out: &Path, ctx: &JobContext) -> Result<()> {
+    let mut top = Vec::new();
+    let mut found = false;
+    for (idx, input) in inputs.iter().enumerate() {
+        ctx.check_cancelled()?;
+        let doc = crate::ops::info::load_lopdf(&input.source.path, input.source.password.as_ref())?;
+        let new_page = |old: u32| plan.iter().position(|p| p.source == idx && p.page == old).map(|i| i as u32 + 1);
+        let children = outline::remap(outline::read(&doc), &new_page);
+        found |= !children.is_empty();
+        let title = input.source.path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+        let page = plan.iter().position(|p| p.source == idx).map(|i| i as u32 + 1);
+        top.push(outline::Bookmark { title, page, children });
+    }
+    if !found {
+        return Ok(());
+    }
+    let tmp = ctx.temp_path("outlined", "pdf");
+    outline::write(out, &tmp, &top)?;
+    std::fs::copy(&tmp, out)?;
+    let _ = std::fs::remove_file(&tmp);
+    Ok(())
 }
 
 #[derive(Debug, Clone, Deserialize)]

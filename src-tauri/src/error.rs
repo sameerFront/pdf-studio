@@ -33,7 +33,10 @@ impl std::fmt::Display for AppError {
 impl From<pdf_engine::EngineError> for AppError {
     fn from(e: pdf_engine::EngineError) -> Self {
         let code = e.code();
-        let key = format!("errors.{}", code_to_key(code));
+        let key = match &e {
+            pdf_engine::EngineError::EngineFailed { engine, .. } if engine == "timestamp" => "errors.timestampFailed".into(),
+            _ => format!("errors.{}", code_to_key(code)),
+        };
         let detail = match &e {
             pdf_engine::EngineError::PasswordRequired | pdf_engine::EngineError::InvalidPassword | pdf_engine::EngineError::Cancelled => {
                 None

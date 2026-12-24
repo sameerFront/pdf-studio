@@ -80,7 +80,14 @@ struct Analysed {
     report: ReconstructReport,
 }
 
-fn analyse(input: &Path, password: Option<&Secret>, pages: &str, images: bool, aligned_tables: bool, ctx: &JobContext) -> Result<Analysed> {
+fn analyse(
+    input: &Path,
+    password: Option<&Secret>,
+    pages: &str,
+    images: bool,
+    (tables, manual_pages): (&[ManualTable], &[u32]),
+    ctx: &JobContext,
+) -> Result<Analysed> {
     crate::pdfium::with(|p| {
         let doc = crate::pdfium::open(p, input, password)?;
         let count = crate::pdfium::page_count(&doc);
@@ -106,7 +113,8 @@ fn analyse(input: &Path, password: Option<&Secret>, pages: &str, images: bool, a
             if data.rotated_chars > 0 {
                 report.rotated_text_pages.push(*n);
             }
-            let lay = layout::analyze(&data, &layout::Options { aligned_tables });
+            let manual = Some(manual_grids(tables, *n)?).filter(|m| !m.is_empty() || manual_pages.contains(n));
+            let lay = layout::analyze(&data, &layout::Options { aligned_tables: true, manual });
             out.push((data, lay));
         }
         if report.image_only_pages.len() == sel.len() {
@@ -140,7 +148,7 @@ pub fn pdf_to_word(
     out: &Path,
     ctx: &JobContext,
 ) -> Result<(OpOutput, ReconstructReport)> {
-    let a = analyse(input, password, &o.pages, o.include_images, true, ctx)?;
+    let a = analyse(input, password, &o.pages, o.include_images, (&[], &[]), ctx)?;
     let stats = docx::write(&a.pages, out)?;
     ooxml::check_package(out, &["[Content_Types].xml", "word/document.xml", "word/styles.xml"])?;
     let mut report = a.report;
@@ -177,6 +185,85 @@ pub struct ExcelOptions {
     pub pages: String,
     pub content: ExcelContent,
     pub sheets: SheetMode,
+    /// Tables marked by the user; pages that have one are not detected automatically.
+    #[serde(default)]
+    pub tables: Vec<ManualTable>,
+    /// Pages the user checked; without a marked table they have none.
+    #[serde(default)]
+    pub manual_pages: Vec<u32>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ManualTable {
+    pub page: u32,
+    /// Area in display points (origin top-left).
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    /// Inner column boundaries (x in display points).
+    #[serde(default)]
+    pub columns: Vec<f32>,
+}
+
+/// A table as detected, for the user to check and correct.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DetectedTable {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    pub columns: Vec<f32>,
+    pub rows: Vec<Vec<String>>,
+}
+
+/// Tables of one page, detected or cut with the given user-defined areas.
+pub fn list_tables(input: &Path, password: Option<&Secret>, page: u32, manual: Option<Vec<ManualTable>>) -> Result<Vec<DetectedTable>> {
+    let manual = manual.map(|m| manual_grids(&m, page)).transpose()?;
+    crate::pdfium::with(|p| {
+        let doc = crate::pdfium::open(p, input, password)?;
+        if page == 0 || page > crate::pdfium::page_count(&doc) {
+            return Err(EngineError::InvalidPageRange(format!("page {page} does not exist")));
+        }
+        let data = extract::extract_page(&doc, (page - 1) as i32, false)?;
+        let lay = layout::analyze(&data, &layout::Options { aligned_tables: true, manual });
+        Ok(lay
+            .blocks
+            .iter()
+            .filter_map(|b| if let Block::Table(t) = b { Some(t) } else { None })
+            .map(|t| {
+                let mut x = t.r.x0;
+                let columns = t.col_widths[..t.col_widths.len() - 1].iter().map(|w| {
+                    x += w;
+                    x
+                });
+                DetectedTable {
+                    columns: columns.collect(),
+                    x: t.r.x0,
+                    y: t.r.y0,
+                    width: t.r.w(),
+                    height: t.r.h(),
+                    rows: table_rows(t).into_iter().take(200).collect(),
+                }
+            })
+            .collect())
+    })
+}
+
+fn manual_grids(tables: &[ManualTable], page: u32) -> Result<Vec<layout::ManualGrid>> {
+    tables
+        .iter()
+        .filter(|t| t.page == page)
+        .map(|t| {
+            let ok = [t.x, t.y, t.width, t.height].iter().chain(&t.columns).all(|v| v.is_finite());
+            if !ok || t.width < 5.0 || t.height < 5.0 || t.columns.len() > 200 {
+                return Err(EngineError::InvalidInput("the marked table area is not valid".into()));
+            }
+            Ok(layout::ManualGrid { r: extract::Rect::new(t.x, t.y, t.x + t.width, t.y + t.height), columns: t.columns.clone() })
+        })
+        .collect()
 }
 
 fn table_rows(t: &layout::Table) -> Vec<Vec<String>> {
@@ -199,12 +286,13 @@ pub fn pdf_to_excel(
     out: &Path,
     ctx: &JobContext,
 ) -> Result<(OpOutput, ReconstructReport)> {
-    let a = analyse(input, password, &o.pages, false, true, ctx)?;
+    let a = analyse(input, password, &o.pages, false, (&o.tables, &o.manual_pages), ctx)?;
     let mut sheets: Vec<xlsx::Sheet> = Vec::new();
     let mut report = a.report;
     for ((_, lay), n) in a.pages.iter().zip(&a.numbers) {
         let mut page_rows: Vec<Vec<String>> = Vec::new();
         let mut page_rtl = lay.rtl;
+        let mut page_merges: Vec<layout::Span> = Vec::new();
         let mut t_index = 0;
         for b in &lay.blocks {
             match b {
@@ -213,11 +301,18 @@ pub fn pdf_to_excel(
                     t_index += 1;
                     let rows = table_rows(t);
                     match o.sheets {
-                        SheetMode::PerTable => sheets.push(xlsx::Sheet { name: format!("Page {n} table {t_index}"), rows, rtl: t.rtl }),
+                        SheetMode::PerTable => sheets.push(xlsx::Sheet {
+                            name: format!("Page {n} table {t_index}"),
+                            rows,
+                            rtl: t.rtl,
+                            merges: t.logical_spans(),
+                        }),
                         SheetMode::PerPage => {
                             if !page_rows.is_empty() {
                                 page_rows.push(vec![]);
                             }
+                            let top = page_rows.len();
+                            page_merges.extend(t.logical_spans().into_iter().map(|s| layout::Span { row: s.row + top, ..s }));
                             page_rows.extend(rows);
                             page_rtl = page_rtl || t.rtl;
                         }
@@ -233,9 +328,9 @@ pub fn pdf_to_excel(
             }
         }
         if o.sheets == SheetMode::PerPage && !page_rows.is_empty() {
-            sheets.push(xlsx::Sheet { name: format!("Page {n}"), rows: page_rows, rtl: page_rtl });
+            sheets.push(xlsx::Sheet { name: format!("Page {n}"), rows: page_rows, rtl: page_rtl, merges: page_merges });
         } else if o.sheets == SheetMode::PerTable && o.content == ExcelContent::TablesAndText && !page_rows.is_empty() {
-            sheets.push(xlsx::Sheet { name: format!("Page {n} text"), rows: page_rows, rtl: page_rtl });
+            sheets.push(xlsx::Sheet { name: format!("Page {n} text"), rows: page_rows, rtl: page_rtl, merges: vec![] });
         }
     }
     if sheets.is_empty() {
@@ -250,7 +345,7 @@ pub fn pdf_to_excel(
     ooxml::check_package(out, &["[Content_Types].xml", "xl/workbook.xml", "xl/worksheets/sheet1.xml"])?;
     report.sheets = sheets.len();
     let mut warnings = report.warnings(false, false);
-    warnings.push("tables are detected from ruling lines and text alignment; merged cells and multi-line rows may be split".into());
+    warnings.push("tables are detected from ruling lines and text alignment; check merged cells and rows with several lines".into());
     Ok((OpOutput { files: vec![(out.to_path_buf(), 0)], warnings }, report))
 }
 
@@ -328,7 +423,7 @@ pub fn pdf_to_powerpoint(
             if data.rotated_chars > 0 {
                 report.rotated_text_pages.push(*n);
             }
-            let lay = layout::analyze(&data, &layout::Options { aligned_tables: false });
+            let lay = layout::analyze(&data, &layout::Options::default());
             let mut boxes = Vec::new();
             for b in &lay.blocks {
                 match b {

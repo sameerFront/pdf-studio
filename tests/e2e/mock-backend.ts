@@ -9,7 +9,22 @@ export const mockBackendScript = `
   let fileSeq = 0;
   const mkFile = (name, kind = 'read') => ({ id: 'grant-' + (++fileSeq), displayName: name, sizeBytes: 12345, extension: name.split('.').pop().toLowerCase(), kind, folderHint: 'Documents' });
   window.__mockCalls = [];
-  const tools = ['merge-pdf','split-pdf','organize-pdf','remove-pages','extract-pages','rotate-pdf','duplicate-pages','reverse-pages','insert-pages','images-to-pdf','text-to-pdf','extract-images','compress-pdf','repair-pdf','protect-pdf','unlock-pdf','pdf-permissions','edit-metadata','remove-metadata','watermark-pdf','page-numbers','header-footer','crop-pdf','sign-pdf','edit-pdf','fill-pdf-form','pdf-to-images','pdf-to-text','flatten-pdf','redact-pdf','compare-pdf','html-to-pdf'];
+  const tools = ['merge-pdf','split-pdf','organize-pdf','remove-pages','extract-pages','rotate-pdf','duplicate-pages','reverse-pages','insert-pages','images-to-pdf','text-to-pdf','extract-images','compress-pdf','repair-pdf','protect-pdf','unlock-pdf','pdf-permissions','edit-metadata','remove-metadata','watermark-pdf','page-numbers','header-footer','crop-pdf','sign-pdf','edit-pdf','fill-pdf-form','pdf-to-images','pdf-to-text','flatten-pdf','redact-pdf','compare-pdf','html-to-pdf','digital-signature','verify-signature','pdf-to-excel'];
+  // A real three-page PDF with nested bookmarks, so that PDF.js renders something.
+  const samplePdf = () => {
+    const words = ['one', 'two', 'three'];
+    const objs = ['<< /Type /Catalog /Pages 2 0 R /Outlines 10 0 R >>', '<< /Type /Pages /Kids [4 0 R 6 0 R 8 0 R] /Count 3 >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+    words.forEach((w, i) => {
+      const s = 'BT /F1 24 Tf 72 700 Td (Page ' + w + ') Tj ET';
+      objs.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ' + (5 + i * 2) + ' 0 R >>', '<< /Length ' + s.length + ' >>\\nstream\\n' + s + '\\nendstream');
+    });
+    objs.push('<< /Type /Outlines /First 11 0 R /Last 11 0 R /Count 1 >>', '<< /Title (File) /Parent 10 0 R /First 12 0 R /Last 12 0 R /Count 1 /Dest [4 0 R /Fit] >>', '<< /Title (Second level) /Parent 11 0 R /First 13 0 R /Last 13 0 R /Count 1 /Dest [6 0 R /Fit] >>', '<< /Title (Third level) /Parent 12 0 R /Dest [4 0 R /Fit] >>');
+    let out = '%PDF-1.7\\n';
+    const offs = objs.map((o, i) => { const at = out.length; out += (i + 1) + ' 0 obj\\n' + o + '\\nendobj\\n'; return at; });
+    const xref = out.length;
+    out += 'xref\\n0 ' + (objs.length + 1) + '\\n0000000000 65535 f \\n' + offs.map((o) => String(o).padStart(10, '0') + ' 00000 n \\n').join('') + 'trailer\\n<< /Size ' + (objs.length + 1) + ' /Root 1 0 R >>\\nstartxref\\n' + xref + '\\n%%EOF';
+    return new TextEncoder().encode(out).buffer;
+  };
   const blocked = { 'ocr-pdf': 'availability.tesseractMissing', 'word-to-pdf': 'availability.libreofficeMissing' };
   let settings = { language: 'en', theme: 'light', collisionPolicy: 'rename', historyEnabled: false, recentEnabled: false, concurrency: 2, ocrLanguages: 'eng+ara', ocrDpi: 300, defaultOutputFolder: null, tesseractPath: null, libreofficePath: null, reducedMotion: false, updateCheck: 'off', ...(window.__mockSettings || {}) };
   let tessInstalled = false;
@@ -43,6 +58,10 @@ export const mockBackendScript = `
       window.__cancelUpdate = () => reject({ code: 'CANCELLED', messageKey: 'errors.cancelled', retryable: false });
     }),
     cancel_update: () => { window.__cancelUpdate(); return null; },
+    read_granted_file: () => samplePdf(),
+    list_tables: (a) => (a.manual || (a.page === 1 ? [{ x: 50, y: 100, width: 300, height: 60, columns: [200] }] : [])).map((t) => ({ ...t, rows: [Array.from({ length: t.columns.length + 1 }, (_, i) => 'cell ' + (i + 1))] })),
+    compare_pdfs: () => ({ aPages: 3, bPages: 3, changed: 1, inserted: 0, deleted: 0, pairs: [1, 2, 3].map((n) => ({ aPage: n, bPage: n, status: n === 2 ? 'changed' : 'same', textSimilarity: n === 2 ? 0.5 : 1, visualDifference: n === 2 ? 0.1 : 0, addedWords: n === 2 ? ['different'] : [], removedWords: [] })) }),
+    verify_signatures: (a) => ({ fileSize: 1000, trustSource: 'windows', signatures: [{ fieldName: 'Signature1', kind: 'approval', subFilter: 'ETSI.CAdES.detached', signerName: 'Test Signer', signerSubject: null, issuer: null, serial: null, algorithm: null, claimedSigningTime: null, reason: null, location: null, contactInfo: null, overall: a.checkRevocation ? 'intactUnverifiedIdentity' : 'valid', integrity: 'intact', coversWholeFile: true, changesAfterSigning: false, chain: 'trusted', chainSubjects: [], validity: 'valid', signerCertExpiredNow: false, timestamp: 'trusted', timestampTime: '2026-12-24T01:00:00Z', timestampAuthority: 'Test TSA', revocation: a.checkRevocation ? 'revoked' : 'notChecked', embeddedRevocationInfo: false, problems: a.checkRevocation ? ['revoked'] : [] }] }),
     get_job: (a) => window.__jobs[a.id],
     cancel_job: () => null,
     'plugin:event|listen': () => nextId++,

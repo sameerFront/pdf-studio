@@ -3290,7 +3290,7 @@ dependencies = [
 
 [[package]]
 name = "pdf-engine"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "cms",
  "der",
@@ -3318,7 +3318,7 @@ dependencies = [
 
 [[package]]
 name = "pdf-studio"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "base64 0.22.1",
  "image",

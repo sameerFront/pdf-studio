@@ -147,7 +147,13 @@ fn excel_tables_have_typed_cells_read_back_by_libreoffice() {
     let (_, rep) = rc::pdf_to_excel(
         &pdf,
         None,
-        &ExcelOptions { pages: String::new(), content: ExcelContent::Tables, sheets: SheetMode::PerTable },
+        &ExcelOptions {
+            pages: String::new(),
+            content: ExcelContent::Tables,
+            sheets: SheetMode::PerTable,
+            tables: vec![],
+            manual_pages: vec![],
+        },
         &out,
         &env.ctx,
     )
@@ -170,7 +176,13 @@ fn excel_tables_have_typed_cells_read_back_by_libreoffice() {
     let (_, r2) = rc::pdf_to_excel(
         &pdf,
         None,
-        &ExcelOptions { pages: String::new(), content: ExcelContent::TablesAndText, sheets: SheetMode::PerPage },
+        &ExcelOptions {
+            pages: String::new(),
+            content: ExcelContent::TablesAndText,
+            sheets: SheetMode::PerPage,
+            tables: vec![],
+            manual_pages: vec![],
+        },
         &all,
         &env.ctx,
     )
@@ -181,12 +193,60 @@ fn excel_tables_have_typed_cells_read_back_by_libreoffice() {
     let e = rc::pdf_to_excel(
         &plain,
         None,
-        &ExcelOptions { pages: String::new(), content: ExcelContent::Tables, sheets: SheetMode::PerPage },
+        &ExcelOptions {
+            pages: String::new(),
+            content: ExcelContent::Tables,
+            sheets: SheetMode::PerPage,
+            tables: vec![],
+            manual_pages: vec![],
+        },
         &env.path("x.xlsx"),
         &env.ctx,
     )
     .unwrap_err();
     assert!(e.to_string().contains("no tables"), "{e}");
+}
+
+#[test]
+fn merged_and_wrapped_cells_survive_in_excel_and_word() {
+    let Some(edge) = engines().edge.clone() else {
+        eprintln!("SKIPPED (engine missing): Edge");
+        return;
+    };
+    let env = Env::new();
+    let pdf = env.path("merged.pdf");
+    let o = HtmlOptions { page_width_mm: 210.0, page_height_mm: 297.0, margin_mm: 15.0, landscape: false };
+    let html = r#"<html><head><style>body{font-family:Arial;font-size:12pt} td,th{border:1px solid #000;padding:4px 10px} table{border-collapse:collapse}</style></head><body>
+<table><tr><th colspan="2">Heading over two</th><th>Units</th></tr><tr><td rowspan="2">North</td><td>first line<br>second line</td><td>10</td></tr><tr><td>b</td><td>20</td></tr></table></body></html>"#;
+    html::html_to_pdf(&edge, html, &o, &pdf, &env.ctx).unwrap();
+    let opts = |tables| ExcelOptions {
+        pages: String::new(),
+        content: ExcelContent::Tables,
+        sheets: SheetMode::PerTable,
+        tables,
+        manual_pages: vec![],
+    };
+    let out = env.path("m.xlsx");
+    rc::pdf_to_excel(&pdf, None, &opts(vec![]), &out, &env.ctx).unwrap();
+    let sheet = part(&out, "xl/worksheets/sheet1.xml");
+    assert!(sheet.contains(r#"<mergeCells count="2"><mergeCell ref="A1:B1"/><mergeCell ref="A2:A3"/></mergeCells>"#), "{sheet}");
+    assert!(sheet.contains("first line\nsecond line"), "{sheet}");
+    let docx = env.path("m.docx");
+    rc::pdf_to_word(&pdf, None, &WordOptions { pages: String::new(), include_images: false }, &docx, &env.ctx).unwrap();
+    let doc = part(&docx, "word/document.xml");
+    assert!(doc.contains(r#"<w:gridSpan w:val="2"/>"#) && doc.contains(r#"<w:vMerge w:val="restart"/>"#), "{doc}");
+
+    // The user corrects the columns: one boundary only.
+    let found = rc::list_tables(&pdf, None, 1, None).unwrap();
+    assert_eq!((found.len(), found[0].columns.len(), found[0].rows.len()), (1, 2, 3));
+    let t = &found[0];
+    let fixed = rc::ManualTable { page: 1, x: t.x, y: t.y, width: t.width, height: t.height, columns: vec![t.columns[1]] };
+    rc::pdf_to_excel(&pdf, None, &opts(vec![fixed]), &out, &env.ctx).unwrap();
+    let sheet = part(&out, "xl/worksheets/sheet1.xml");
+    assert!(sheet.contains(r#"<c r="B3"><v>20</v>"#) && !sheet.contains("mergeCells"), "{sheet}");
+    // The user removed the only table.
+    let none = ExcelOptions { manual_pages: vec![1], ..opts(vec![]) };
+    assert!(rc::pdf_to_excel(&pdf, None, &none, &out, &env.ctx).unwrap_err().to_string().contains("no tables"));
 }
 
 #[test]
