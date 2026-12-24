@@ -512,6 +512,19 @@ export interface Settings {
   tesseractPath: string | null
   libreofficePath: string | null
   reducedMotion: boolean
+  updateCheck: 'ask' | 'on' | 'off'
+}
+
+export interface UpdateInfo {
+  version: string
+  currentVersion: string
+  notes: string
+}
+
+export interface UpdateProgress {
+  phase: 'download' | 'install'
+  done: number
+  total: number
 }
 
 export type EngineStatus = 'available' | 'missing' | 'incompatible' | 'failed' | 'disabled_by_license'

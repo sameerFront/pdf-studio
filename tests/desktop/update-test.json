@@ -1,0 +1,12 @@
+{
+  "version": "0.5.9",
+  "plugins": {
+    "updater": {
+      "dangerousInsecureTransportProtocol": true,
+      "endpoints": [
+        "http://127.0.0.1:47811/latest.json",
+        "https://github.com/sameerFront/pdf-studio/releases/latest/download/latest.json"
+      ]
+    }
+  }
+}

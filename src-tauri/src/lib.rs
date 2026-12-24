@@ -13,6 +13,7 @@ mod pipeline_tests;
 mod state;
 mod storage;
 mod tools;
+mod updates;
 
 use std::sync::Arc;
 
@@ -35,6 +36,8 @@ pub fn run() {
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updates::Updates::default())
         .setup(|app| {
             let resolver = app.path();
             let data = resolver.app_local_data_dir()?;
@@ -105,6 +108,9 @@ pub fn run() {
         commands::set_favorites,
         commands::get_app_info,
         commands::open_external_url,
+        updates::check_update,
+        updates::install_update,
+        updates::cancel_update,
         e2e::e2e_drop_files,
         e2e::e2e_next_output,
         e2e::e2e_next_folder,
@@ -153,6 +159,9 @@ pub fn run() {
         commands::set_favorites,
         commands::get_app_info,
         commands::open_external_url,
+        updates::check_update,
+        updates::install_update,
+        updates::cancel_update,
     ]);
     builder.run(tauri::generate_context!()).expect("error while running PDF Studio");
 }

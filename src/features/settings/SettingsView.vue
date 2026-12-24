@@ -8,6 +8,7 @@ import Button from '@/components/ui/Button.vue'
 import Input from '@/components/ui/Input.vue'
 import { api, toAppError } from '@/services/api'
 import { useSettingsStore } from '@/stores/settings'
+import { useUpdatesStore } from '@/stores/updates'
 import type { Settings } from '@/types/contracts'
 
 const { t } = useI18n()
@@ -16,6 +17,14 @@ const store = useSettingsStore()
 async function set<K extends keyof Settings>(key: K, value: Settings[K]) {
   try {
     await store.update({ [key]: value } as Partial<Settings>)
+  } catch (e) {
+    toast.error(t(toAppError(e).messageKey))
+  }
+}
+const updates = useUpdatesStore()
+async function checkNow() {
+  try {
+    if (!(await updates.check())) toast.success(t('updates.upToDate'))
   } catch (e) {
     toast.error(t(toAppError(e).messageKey))
   }
@@ -131,6 +140,26 @@ async function clearCache() {
         <Button size="sm" variant="outline" @click="clearCache">{{ t('settings.clearCache') }}</Button>
       </div>
       <p class="text-xs text-muted">{{ t('settings.erasureNote') }}</p>
+    </Card>
+    <Card class="space-y-4 p-4">
+      <h2 class="font-medium">{{ t('updates.title') }}</h2>
+      <label class="flex items-center justify-between gap-3 text-sm">
+        <span>{{ t('updates.auto') }}</span>
+        <Switch
+          :model-value="store.settings.updateCheck === 'on'"
+          :label="t('updates.auto')"
+          @update:model-value="set('updateCheck', $event ? 'on' : 'off')"
+        />
+      </label>
+      <Button
+        size="sm"
+        variant="outline"
+        data-testid="update-check"
+        :disabled="updates.checking || updates.installing"
+        @click="checkNow"
+        >{{ updates.checking ? t('updates.checking') : t('updates.checkNow') }}</Button
+      >
+      <p class="text-xs text-muted">{{ t('updates.askText') }}</p>
     </Card>
     <Card class="space-y-4 p-4">
       <h2 class="font-medium">{{ t('settings.performance') }} · {{ t('settings.ocr') }}</h2>

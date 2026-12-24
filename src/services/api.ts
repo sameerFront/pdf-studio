@@ -19,6 +19,8 @@ import type {
   RecentFile,
   Settings,
   ToolAvailability,
+  UpdateInfo,
+  UpdateProgress,
 } from '@/types/contracts'
 
 export type InputKind = 'pdf' | 'images' | 'text' | 'word' | 'excel' | 'powerpoint' | 'html' | 'certificate'
@@ -98,6 +100,13 @@ export const api = {
   clearRecentFiles: () => invoke<void>('clear_recent_files'),
   listFavorites: () => invoke<string[]>('list_favorites'),
   setFavorites: (ids: string[]) => invoke<string[]>('set_favorites', { ids }),
+  checkUpdate: () => invoke<UpdateInfo | null>('check_update'),
+  async installUpdate(onProgress: (p: UpdateProgress) => void): Promise<void> {
+    const channel = new Channel<UpdateProgress>()
+    channel.onmessage = onProgress
+    return invoke<void>('install_update', { onEvent: channel })
+  },
+  cancelUpdate: () => invoke<void>('cancel_update'),
   getAppInfo: () => invoke<AppInfo>('get_app_info'),
   onFilesDropped: (cb: (files: FileRef[]) => void): Promise<UnlistenFn> =>
     listen<FileRef[]>('files-dropped', (e) => cb(e.payload)),

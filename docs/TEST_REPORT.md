@@ -2,6 +2,17 @@
 
 Run date: 2026-11-28 (signature work re-run 2026-11-29), Windows 11 Home 10.0.26300 x64 (development machine, not a clean VM). All numbers below come from commands executed in this session.
 
+## 0.6.0 — signed updates (2026-12-24)
+| Check | Result |
+|---|---|
+| `cargo test --workspace --locked` | 115 passed, 0 failed (the network-dependent engine tests do nothing without their flags) |
+| clippy `-D warnings`, `cargo fmt --check`, ESLint, Prettier, vue-tsc, Vitest | clean / exit 0 |
+| Playwright (mocked IPC) | 9 passed, including: no update request before consent |
+| Desktop E2E (`run.mjs`) | 14 passed |
+| Real update (`update.mjs`, installed 0.5.9 test build, local server, the 0.6.0 release installer) | asks before contacting anything; installer with one changed byte refused; genuine 0.6.0 installer announced as 9.9.9 refused; genuine update installed, one uninstall entry (0.6.0), app restarted |
+
+Not tested: a clean Windows machine, updating the MSI installation, cancelling a real download (mocked only), updating behind a proxy.
+
 ## Quality gate (final run)
 | Command | Exit | Result |
 |---|---|---|

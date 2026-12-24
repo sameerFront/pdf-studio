@@ -506,7 +506,11 @@
     "interrupted": "Interrupted when the app closed.",
     "notInTauri": "This action needs the desktop app.",
     "signEncrypted": "Password-protected PDFs cannot be signed yet. Remove the protection with Unlock PDF first.",
-    "installRunning": "Another engine installation is in progress."
+    "installRunning": "Another engine installation is in progress.",
+    "updateSignature": "The update was rejected: its signature is not valid. Nothing was installed.",
+    "updateNetwork": "Could not reach the update server. Check your internet connection and try again.",
+    "updateFailed": "The update could not be installed. Your current version still works.",
+    "updateBusy": "Wait until running jobs and installations finish, then update."
   },
   "viewer": {
     "title": "PDF viewer",
@@ -811,5 +815,23 @@
       "contentParse": "The content of this page cannot be rewritten safely.",
       "other": "This text cannot be edited."
     }
+  },
+  "updates": {
+    "title": "Updates",
+    "askTitle": "Check for updates automatically?",
+    "askText": "PDF Studio contacts GitHub when it starts to look for a new version. Your files and their names are never sent. You can change this in Settings.",
+    "askYes": "Yes, check automatically",
+    "askNo": "No",
+    "auto": "Check for updates when PDF Studio starts",
+    "checkNow": "Check now",
+    "checking": "Checking…",
+    "upToDate": "You have the newest version.",
+    "available": "PDF Studio {version} is available (you have {current})",
+    "install": "Update now",
+    "later": "Later",
+    "restartNote": "PDF Studio closes, updates and opens again. Your settings are kept.",
+    "downloading": "Downloading update",
+    "installing": "Starting the installer…",
+    "cancelled": "Update cancelled"
   }
 }

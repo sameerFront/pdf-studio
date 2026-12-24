@@ -171,6 +171,17 @@ try {
   })
   sid = s.sessionId
   await waitFor(() => exec('return document.querySelector("h1") !== null'), 'app loaded')
+  // No update question in the way (and no network access) during these tests.
+  const settings = (await invoke('get_settings', {})).ok
+  if (settings.updateCheck === 'ask') {
+    if (!(await exec('return !!document.querySelector("[data-testid=update-consent]")')))
+      throw new Error('update question missing')
+    await exec('document.querySelector("[data-testid=update-consent-no]").click()')
+    await waitFor(
+      () => exec('return !document.querySelector("[data-testid=update-consent]")'),
+      'update question answered',
+    )
+  }
 
   await step('app window boots with real backend (engines + availability via IPC)', async () => {
     const r = await invoke('tool_availability', {})

@@ -11,7 +11,7 @@ export const mockBackendScript = `
   window.__mockCalls = [];
   const tools = ['merge-pdf','split-pdf','organize-pdf','remove-pages','extract-pages','rotate-pdf','duplicate-pages','reverse-pages','insert-pages','images-to-pdf','text-to-pdf','extract-images','compress-pdf','repair-pdf','protect-pdf','unlock-pdf','pdf-permissions','edit-metadata','remove-metadata','watermark-pdf','page-numbers','header-footer','crop-pdf','sign-pdf','edit-pdf','fill-pdf-form','pdf-to-images','pdf-to-text','flatten-pdf','redact-pdf','compare-pdf','html-to-pdf'];
   const blocked = { 'ocr-pdf': 'availability.tesseractMissing', 'word-to-pdf': 'availability.libreofficeMissing' };
-  let settings = { language: 'en', theme: 'light', collisionPolicy: 'rename', historyEnabled: false, recentEnabled: false, concurrency: 2, ocrLanguages: 'eng+ara', ocrDpi: 300, defaultOutputFolder: null, tesseractPath: null, libreofficePath: null, reducedMotion: false };
+  let settings = { language: 'en', theme: 'light', collisionPolicy: 'rename', historyEnabled: false, recentEnabled: false, concurrency: 2, ocrLanguages: 'eng+ara', ocrDpi: 300, defaultOutputFolder: null, tesseractPath: null, libreofficePath: null, reducedMotion: false, updateCheck: 'off', ...(window.__mockSettings || {}) };
   let tessInstalled = false;
   const handlers = {
     get_settings: () => settings,
@@ -36,6 +36,13 @@ export const mockBackendScript = `
     list_recent_files: () => [],
     list_history: () => [],
     get_app_info: () => ({ name: 'PDF Studio', version: '0.1.0', platform: 'windows', arch: 'x86_64', dataLocation: 'C:/data' }),
+    check_update: () => ({ version: '9.9.9', currentVersion: '0.1.0', notes: 'New things' }),
+    install_update: (a) => new Promise((_, reject) => {
+      const ch = a.onEvent.id;
+      setTimeout(() => callbacks[ch] && callbacks[ch]({ index: 0, message: { phase: 'download', done: 5242880, total: 10485760 } }), 50);
+      window.__cancelUpdate = () => reject({ code: 'CANCELLED', messageKey: 'errors.cancelled', retryable: false });
+    }),
+    cancel_update: () => { window.__cancelUpdate(); return null; },
     get_job: (a) => window.__jobs[a.id],
     cancel_job: () => null,
     'plugin:event|listen': () => nextId++,

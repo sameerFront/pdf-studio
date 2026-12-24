@@ -117,3 +117,7 @@ Release builds use `opt-level = "s"`, `lto = true`, `codegen-units = 1`, `strip 
 - **Not overwriting, removable:** an existing non-empty target folder stops the install; created folders get a marker file and only marked folders can be removed (Tesseract through its own uninstaller).
 - **Existing Tesseract protected:** the UB Mannheim installer silently runs the uninstaller of any registered Tesseract before installing (found while testing). PDF Studio therefore refuses the Tesseract install when Windows has one registered (HKLM/HKCU `Software\Tesseract-OCR` or its uninstall key) and points to *Choose program…* instead.
 - **Licenses:** engines stay separate programs downloaded from their vendors (GPL/MPL/Apache); PDF Studio redistributes none of them. Ghostscript stays disabled (AGPL review).
+
+## D-027 Signed updates (0.6.0)
+- **Tauri updater with the project's own signing key**, manifest `latest.json` on GitHub releases, `requireSignedVersion` on (an old signed installer cannot be passed off as a newer version). Uses Windows' TLS (`native-tls`), called from Rust only: the webview gets no updater permission.
+- **Consent first** (master plan, section on updates): the app asks once; until the answer it contacts nothing. No forced updates; every failure leaves the current version usable.

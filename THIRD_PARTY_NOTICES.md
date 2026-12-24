@@ -19,7 +19,7 @@ PDF Studio redistributes or links the components below. License texts for bundle
 - **Noto Sans** and **Noto Sans Arabic** (SIL Open Font License 1.1, © The Noto Project Authors) — embedded in the engine for generated text (`crates/pdf-engine/assets/fonts/OFL.txt`) and, via @fontsource, in the user interface.
 - **Inter** (SIL Open Font License 1.1) — user interface, via @fontsource/inter.
 
-## Rust crates (396)
+## Rust crates (407)
 
 | Crate | Version | License |
 |---|---|---|
@@ -121,6 +121,12 @@ PDF Studio redistributes or links the components below. License texts for bundle
 | foldhash | 0.1.5 | Zlib |
 | foldhash | 0.2.0 | Zlib |
 | form_urlencoded | 1.2.3 | MIT OR Apache-2.0 |
+| futures-core | 0.3.34 | MIT OR Apache-2.0 |
+| futures-io | 0.3.34 | MIT OR Apache-2.0 |
+| futures-macro | 0.3.34 | MIT OR Apache-2.0 |
+| futures-sink | 0.3.34 | MIT OR Apache-2.0 |
+| futures-task | 0.3.34 | MIT OR Apache-2.0 |
+| futures-util | 0.3.34 | MIT OR Apache-2.0 |
 | generic-array | 0.14.7 | MIT |
 | getrandom | 0.2.17 | MIT OR Apache-2.0 |
 | getrandom | 0.3.4 | MIT OR Apache-2.0 |
@@ -185,6 +191,7 @@ PDF Studio redistributes or links the components below. License texts for bundle
 | md-5 | 0.11.0 | MIT OR Apache-2.0 |
 | memchr | 2.8.3 | Unlicense OR MIT |
 | mime | 0.3.18 | MIT OR Apache-2.0 |
+| minisign-verify | 0.3.2 | MIT |
 | miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 |
 | miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 |
 | mio | 1.2.5 | MIT |
@@ -247,6 +254,7 @@ PDF Studio redistributes or links the components below. License texts for bundle
 | regex | 1.13.2 | MIT OR Apache-2.0 |
 | regex-automata | 0.4.19 | MIT OR Apache-2.0 |
 | regex-syntax | 0.8.12 | MIT OR Apache-2.0 |
+| reqwest | 0.13.5 | MIT OR Apache-2.0 |
 | rfd | 0.17.2 | MIT |
 | ring | 0.17.14 | Apache-2.0 AND ISC |
 | rusqlite | 0.37.0 | MIT |
@@ -281,6 +289,7 @@ PDF Studio redistributes or links the components below. License texts for bundle
 | sharded-slab | 0.1.7 | MIT |
 | simd-adler32 | 0.3.10 | MIT |
 | siphasher | 1.0.4 | MIT OR Apache-2.0 |
+| slab | 0.4.12 | MIT |
 | smallvec | 1.16.6 | MIT OR Apache-2.0 |
 | softbuffer | 0.4.8 | MIT OR Apache-2.0 |
 | spki | 0.7.3 | Apache-2.0 OR MIT |
@@ -291,6 +300,7 @@ PDF Studio redistributes or links the components below. License texts for bundle
 | strsim | 0.11.1 | MIT |
 | syn | 2.0.119 | MIT OR Apache-2.0 |
 | syn | 3.0.10 | MIT OR Apache-2.0 |
+| sync_wrapper | 1.0.2 | Apache-2.0 |
 | synstructure | 0.14.0 | MIT |
 | tao | 0.37.3 | Apache-2.0 |
 | tauri | 2.12.7 | Apache-2.0 OR MIT |
@@ -300,6 +310,7 @@ PDF Studio redistributes or links the components below. License texts for bundle
 | tauri-plugin-fs | 2.7.1 | Apache-2.0 OR MIT |
 | tauri-plugin-opener | 2.7.3 | Apache-2.0 OR MIT |
 | tauri-plugin-single-instance | 2.5.5 | Apache-2.0 OR MIT |
+| tauri-plugin-updater | 2.14.1 | Apache-2.0 OR MIT |
 | tauri-plugin-window-state | 2.5.0 | Apache-2.0 OR MIT |
 | tauri-runtime | 2.12.4 | Apache-2.0 OR MIT |
 | tauri-runtime-wry | 2.12.5 | Apache-2.0 OR MIT |

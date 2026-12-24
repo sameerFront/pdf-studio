@@ -1,0 +1,2 @@
+- PDF Studio can now update itself: it asks once if it may look for new versions, and always asks before installing.
+- Every update is signature-checked before it is installed.

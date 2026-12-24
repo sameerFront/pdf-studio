@@ -1,11 +1,11 @@
 # PDF Studio
 
-An offline, local-first desktop PDF toolkit (the only network use is the optional engine download you start from the Engines page) for Windows (Tauri 2 + Rust + Vue 3). No account, no upload, no tracking. English and Arabic (RTL) user interface, light/dark/system themes.
+An offline, local-first desktop PDF toolkit (the only network uses are engine downloads you start yourself and, if you agree, the check for new versions) for Windows (Tauri 2 + Rust + Vue 3). No account, no upload, no tracking. English and Arabic (RTL) user interface, light/dark/system themes.
 
 > Status: development build. See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) for exactly which tools are implemented and verified, and [docs/TEST_REPORT.md](docs/TEST_REPORT.md) for the tests that were actually run.
 
 ## Download
-Get `PDF-Studio-Setup-<version>.exe` from the [latest release](https://github.com/sameerFront/pdf-studio/releases/latest) and run it (Windows 10/11 x64, no administrator rights). To update, run the newer installer: it replaces the old version and keeps your settings. The installer is not code-signed, so SmartScreen may warn: More info → Run anyway.
+Get `PDF-Studio-Setup-<version>.exe` from the [latest release](https://github.com/sameerFront/pdf-studio/releases/latest) and run it (Windows 10/11 x64, no administrator rights). From 0.6.0 the app can update itself (it asks first). Older versions: run the newer installer, it replaces the old version and keeps your settings. The installer is not code-signed, so SmartScreen may warn: More info → Run anyway.
 
 ## Tool availability (this build)
 | Category | Available (real engine execution, verified outputs) | Disabled with reason |

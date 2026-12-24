@@ -89,6 +89,8 @@ pub struct Settings {
     pub tesseract_path: Option<String>,
     pub libreoffice_path: Option<String>,
     pub reduced_motion: bool,
+    /// Automatic update checks: "ask" until the user decides, then "on" or "off".
+    pub update_check: String,
 }
 
 impl Default for Settings {
@@ -106,6 +108,7 @@ impl Default for Settings {
             tesseract_path: None,
             libreoffice_path: None,
             reduced_motion: false,
+            update_check: "ask".into(),
         }
     }
 }
@@ -120,6 +123,9 @@ impl Settings {
         }
         if !matches!(self.collision_policy.as_str(), "rename" | "ask") {
             self.collision_policy = "rename".into();
+        }
+        if !matches!(self.update_check.as_str(), "ask" | "on" | "off") {
+            self.update_check = "ask".into();
         }
         self.concurrency = self.concurrency.clamp(1, 4);
         self.ocr_dpi = self.ocr_dpi.clamp(150, 600);

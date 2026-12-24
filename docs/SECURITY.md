@@ -27,7 +27,7 @@ User documents (confidentiality, integrity of originals), passwords, the user's 
 - PDF permissions are advisory (not DRM). Metadata removal is scoped to the listed structures.
 - Signed documents: modification warnings are shown. Signature verification is offline: revocation (CRL/OCSP) is never checked, timestamps are not validated and the signing time is the signer's claim.
 - Certificate signing: the PKCS#12 password is a `Secret` (never logged, removed from retry snapshots, UTF-16 copy zeroed after use); the private key is imported as an ephemeral CNG key and is never persisted. No claim is made about the security of the user's .pfx file itself.
-- No updater is configured (no signed update channel exists).
+- Updates (`updates.rs`, Tauri updater): off until the user agrees; HTTPS request to GitHub releases only, no documents, names or identifiers sent (GitHub sees the IP address, like any download). Every update must carry a valid minisign signature of the project key **and** be signed for the announced version, otherwise nothing is installed. Installing always needs a click and is refused while jobs run. The updater key has no password: its protection is the owner's Windows account.
 - Engine downloads trust the pinned SHA-256 values in the app (checked against the vendors' published checksums or signatures when pinned); installers themselves are third-party code run with user rights (Tesseract's may ask for administrator rights). Pinned versions do not update automatically.
 
 ## Reporting

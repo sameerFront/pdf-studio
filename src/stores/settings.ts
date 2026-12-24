@@ -17,6 +17,7 @@ const defaults: Settings = {
   tesseractPath: null,
   libreofficePath: null,
   reducedMotion: false,
+  updateCheck: 'ask',
 }
 
 export const useSettingsStore = defineStore('settings', () => {

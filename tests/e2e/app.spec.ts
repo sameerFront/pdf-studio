@@ -115,3 +115,28 @@ test('engines: install button confirms the plan, shows progress, then offers rem
   await page.getByTestId('remove-confirm').click()
   await expect(page.getByTestId('install-tesseract')).toBeVisible()
 })
+
+test('updates: nothing is contacted before consent; then the update is offered and can be cancelled', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    ;(window as unknown as { __mockSettings: object }).__mockSettings = { updateCheck: 'ask' }
+  })
+  await page.addInitScript(mockBackendScript)
+  const calls = () =>
+    page.evaluate(() =>
+      (window as unknown as { __mockCalls: { cmd: string }[] }).__mockCalls.map((c) => c.cmd),
+    )
+  await page.goto('/')
+  await expect(page.getByTestId('update-consent')).toBeVisible()
+  expect(await calls()).not.toContain('check_update')
+  await page.getByTestId('update-consent-yes').click()
+  const banner = page.getByTestId('update-banner')
+  await expect(banner).toContainText('9.9.9')
+  await page.getByTestId('update-install').click()
+  await expect(page.getByTestId('update-progress')).toContainText('10')
+  await page.getByTestId('update-cancel').click()
+  await expect(page.getByTestId('update-install')).toBeVisible()
+  await page.getByRole('button', { name: 'Later' }).click()
+  await expect(banner).toBeHidden()
+})

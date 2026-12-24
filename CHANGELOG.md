@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0 — 2026-12-24 (development build)
+- Updates inside the app: PDF Studio asks once whether it may look for new versions, shows when one is available and installs it with **Update now** (progress, Cancel, restart; settings are kept). **Check now** and an on/off switch are in Settings.
+- Updates are installed only if their digital signature is valid.
+- MIT license.
+
 ## 0.5.0 — 2026-12-24 (development build)
 - Much better Arabic OCR (OCR PDF, image → text, scanned PDF → text): pages are cleaned of underlines and pen strokes, then read by Windows' built-in Arabic recognizer and by Tesseract, and merged word by word. Dates and numbers in Arabic-Indic digits, stretched words (kashida) and underlined headings are now read correctly on a real scanned letter where Tesseract alone got them wrong.
 - Writing that cannot be read is marked `[?]` instead of being guessed, and the result reminds you to compare names and numbers with the original.

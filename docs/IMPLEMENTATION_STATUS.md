@@ -75,6 +75,7 @@ Windows 11 Home 10.0.26300 x64 · Rust 1.99.1 MSVC (directory override) · MSVC 
 | English/Arabic + RTL | verified | locale parity tests, Vitest RTL, Playwright, desktop E2E screenshot `docs/screenshots/home-ar.png` |
 | Themes | verified | Playwright dark-theme token test |
 | Engine installation (Install/Remove buttons) | verified for veraPDF+Java and LibreOffice (real installs into a temp folder); Tesseract: refusal when already registered verified, full install untested (see TEST_REPORT) | `install.rs` unit tests, `tests/install.rs` real installs into a temporary folder, Playwright engines flow |
+| Signed updates | verified on this machine (see TEST_REPORT) | `updates.rs` tests, Playwright consent flow, real update of an installed test build |
 | Installer | verified on this machine | NSIS silent install/launch/uninstall twice (see TEST_REPORT) |
 
 ## Next steps (exact)

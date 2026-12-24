@@ -5,17 +5,20 @@ import { useRouter } from 'vue-router'
 import { Toaster } from 'vue-sonner'
 import 'vue-sonner/style.css'
 import AppSidebar from '@/components/common/AppSidebar.vue'
+import UpdateBanner from '@/components/common/UpdateBanner.vue'
 import { api, isTauri } from '@/services/api'
 import { useSettingsStore } from '@/stores/settings'
 import { useToolsStore } from '@/stores/tools'
 import { useDropStore } from '@/stores/drop'
 import { useViewerStore } from '@/stores/viewer'
+import { useUpdatesStore } from '@/stores/updates'
 
 const { t } = useI18n()
 const settings = useSettingsStore()
 const tools = useToolsStore()
 const drop = useDropStore()
 const viewer = useViewerStore()
+const updates = useUpdatesStore()
 const router = useRouter()
 let unlisten: (() => void) | null = null
 
@@ -31,6 +34,7 @@ onMounted(async () => {
         if (pdfs.length) router.push('/viewer')
       }
     })
+    void updates.checkOnStart()
   }
 })
 onBeforeUnmount(() => unlisten?.())
@@ -45,9 +49,12 @@ onBeforeUnmount(() => unlisten?.())
   </a>
   <div class="flex h-full overflow-hidden">
     <AppSidebar class="print:hidden" />
-    <main id="main" class="min-w-0 flex-1 overflow-auto" tabindex="-1">
-      <RouterView />
-    </main>
+    <div class="flex min-w-0 flex-1 flex-col">
+      <UpdateBanner class="print:hidden" />
+      <main id="main" class="min-h-0 min-w-0 flex-1 overflow-auto" tabindex="-1">
+        <RouterView />
+      </main>
+    </div>
   </div>
   <Toaster
     :position="settings.settings.language === 'ar' ? 'bottom-left' : 'bottom-right'"
