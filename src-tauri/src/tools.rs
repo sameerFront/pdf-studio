@@ -213,6 +213,8 @@ pub enum JobRequest {
     ImageToText {
         images: Vec<String>,
         languages: String,
+        #[serde(default)]
+        format: pdf_engine::ops::image_text::TextFormat,
         output: String,
     },
     ScannedPdfToText {
@@ -401,6 +403,12 @@ pub fn prepare(state: &AppState, request: JobRequest) -> AppResult<Prepared> {
     if let Target::File { path, .. } = &target {
         if inputs.iter().any(|i| i == path) {
             return Err(AppError::new("INVALID_INPUT", "errors.outputIsInput"));
+        }
+        // The chosen type and the file name must agree, or the file would not open.
+        if let JobRequest::ImageToText { format, .. } = &request {
+            if !path.extension().is_some_and(|e| e.eq_ignore_ascii_case(format.extension())) {
+                return Err(AppError::new("INVALID_INPUT", "errors.invalidInput"));
+            }
         }
     }
     let collision_rename = state.settings().collision_policy != "ask";
@@ -717,10 +725,17 @@ pub fn run(p: &Prepared, q: &Qpdf, ctx: &JobContext, stage: &Path, state: &Arc<A
                 ctx,
             )?)
         }
-        JobRequest::ImageToText { languages, .. } => {
+        JobRequest::ImageToText { languages, format, .. } => {
             let eng = state.engines();
             let tess = eng.tesseract.clone().ok_or_else(|| AppError::new("ENGINE_MISSING", "errors.engineMissing"))?;
-            other_out(pdf_engine::ops::ocr::images_to_text(&tess, eng.tessdata.as_deref(), &p.inputs, languages, &single("txt"), ctx)?)
+            let out = single(format.extension());
+            let done =
+                pdf_engine::ops::image_text::images_to_text(q, &tess, eng.tessdata.as_deref(), &p.inputs, languages, *format, &out, ctx)?;
+            if *format == pdf_engine::ops::image_text::TextFormat::Pdf {
+                pdf_out(done)
+            } else {
+                other_out(done)
+            }
         }
         JobRequest::OfficeToPdf { .. } => {
             let eng = state.engines();

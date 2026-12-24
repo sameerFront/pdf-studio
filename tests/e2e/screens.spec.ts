@@ -192,3 +192,20 @@ test('signature check: revocation is asked online only when ticked', async ({ pa
   await expect(page.getByTestId('signature-revocation')).toHaveText('Revoked')
   expect((await calls(page, 'verify_signatures')).map((c) => c.checkRevocation)).toEqual([false, true])
 })
+
+test('image to text: the chosen file type names the file and reaches the request', async ({ page }) => {
+  await page.goto('/tools/image-to-text')
+  await page.getByTestId('add-files').click()
+  const type = page.getByLabel('Save as')
+  await expect(type).toHaveValue('txt')
+  for (const f of ['docx', 'pdf', 'xlsx', 'html', 'txt']) {
+    await type.selectOption(f)
+    expect((await runAndRead(page)).format).toBe(f)
+    expect((await calls(page, 'select_output_file')).at(-1)!.extension).toBe(f)
+  }
+  // Changing the type afterwards asks for a new file name.
+  await page.getByTestId('choose-output').click()
+  await expect(page.getByTestId('run')).toBeEnabled()
+  await type.selectOption('docx')
+  await expect(page.getByTestId('run')).toBeDisabled()
+})

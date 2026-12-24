@@ -199,7 +199,7 @@
     },
     "image-to-text": {
       "name": "صورة إلى نص",
-      "description": "تعرّف على النص في الصور."
+      "description": "تعرّف على النص في الصور واحفظه بصيغة Word أو PDF أو Excel أو صفحة ويب أو نص عادي."
     },
     "scanned-pdf-to-text": {
       "name": "PDF ممسوح إلى نص",
@@ -425,7 +425,15 @@
     "timestampSectigo": "Sectigo",
     "timestampCustom": "خدمة أخرى…",
     "timestampUrl": "عنوان خدمة الختم الزمني",
-    "timestampHint": "يُثبت وقت توقيعك. يحتاج إلى الإنترنت: تستقبل الخدمة بصمة التوقيع فقط وليس مستندك."
+    "timestampHint": "يُثبت وقت توقيعك. يحتاج إلى الإنترنت: تستقبل الخدمة بصمة التوقيع فقط وليس مستندك.",
+    "saveAs": "حفظ بصيغة",
+    "textFormats": {
+      "docx": "مستند Word ‏(‎.docx)",
+      "pdf": "PDF بنص قابل للتحديد (‎.pdf)",
+      "xlsx": "مصنف Excel ‏(‎.xlsx)",
+      "html": "صفحة ويب (‎.html)",
+      "txt": "نص عادي (‎.txt)"
+    }
   },
   "validation": {
     "required": "هذا الحقل مطلوب.",

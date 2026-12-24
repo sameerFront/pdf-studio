@@ -12,7 +12,8 @@ use pdf_engine::engines::EngineSet;
 use pdf_engine::ops::convert::{
     self, FitMode, ImagePageSize, ImagesToPdfOptions, Orientation, PdfToImagesOptions, RasterFormat, TextToPdfOptions,
 };
-use pdf_engine::ops::{ocr, office, organize};
+use pdf_engine::ops::image_text::{self, TextFormat};
+use pdf_engine::ops::{html, ocr, office, organize};
 use pdf_engine::verify::verify_pdf;
 
 fn engines() -> EngineSet {
@@ -161,7 +162,7 @@ fn arabic_dates_are_exact_with_the_windows_recognizer() {
     let text = "مكتبة المدينة العامة\nالتاريخ ٢٠٢٤/٠٥/١٧\nمواعيد الدوام من الساعة ٠٨٣٠ حتى الساعة ١٤٠٠\nعدد الكتب ٦٣٩٥";
     let (scan, img) = make_scan(&env, "dates", text);
     let out = env.path("dates.txt");
-    ocr::images_to_text(&tess, set.tessdata.as_deref(), &[img], "eng+ara", &out, &env.ctx).unwrap();
+    image_text::images_to_text(&qpdf(), &tess, set.tessdata.as_deref(), &[img], "eng+ara", TextFormat::Txt, &out, &env.ctx).unwrap();
     let got = std::fs::read_to_string(&out).unwrap();
     eprintln!("{got}");
     for w in ["٢٠٢٤/٠٥/١٧", "٠٨٣٠", "١٤٠٠"] {
@@ -191,7 +192,7 @@ fn image_to_text_with_exif_handling() {
     let env = Env::new();
     let (_, img) = make_scan(&env, "img", EN);
     let out = env.path("img.txt");
-    ocr::images_to_text(&tess, set.tessdata.as_deref(), &[img], "eng", &out, &env.ctx).unwrap();
+    image_text::images_to_text(&qpdf(), &tess, set.tessdata.as_deref(), &[img], "eng", TextFormat::Txt, &out, &env.ctx).unwrap();
     let text = std::fs::read_to_string(&out).unwrap();
     let rc = recall(EN, &text);
     eprintln!("image-to-text recall {rc:.2}");
@@ -361,4 +362,126 @@ fn powerpoint_converts_and_office_documents_cannot_reach_the_network() {
     assert_eq!(texts.len(), 2, "{texts:?}");
     assert!(texts[0].contains("First slide") && texts[1].contains("Second slide"), "{texts:?}");
     assert!(listener.accept().is_err(), "LibreOffice contacted a server named in the document");
+}
+
+const FORMATS: [TextFormat; 5] = [TextFormat::Txt, TextFormat::Docx, TextFormat::Pdf, TextFormat::Xlsx, TextFormat::Html];
+
+/// Export through LibreOffice and return the file as text.
+fn read_back(so: &Path, env: &Env, file: &Path, filter: &str, ext: &str) -> String {
+    let dir = env.path("read-back");
+    let profile = env.path("lo-profile").to_string_lossy().replace('\\', "/");
+    let ok = std::process::Command::new(so)
+        .args([&format!("-env:UserInstallation=file:///{profile}"), "--headless", "--convert-to", filter, "--outdir"])
+        .args([&dir, file])
+        .output()
+        .unwrap();
+    assert!(ok.status.success());
+    std::fs::read_to_string(dir.join(file.file_stem().unwrap()).with_extension(ext)).unwrap()
+}
+
+#[test]
+fn image_text_is_saved_in_every_format() {
+    let set = engines();
+    let (Some(tess), Some(edge), Some(so)) = (set.tesseract.clone(), set.edge.clone(), set.soffice.clone()) else {
+        eprintln!("SKIPPED (engine missing): Tesseract, Edge or LibreOffice");
+        return;
+    };
+    let env = Env::new();
+    let q = qpdf();
+    let style = "<style>body{font:15pt Arial}table{border-collapse:collapse}td{border:1px solid #000;padding:6px 24px}</style>";
+    let en = "<h1 style='font-size:30pt'>Stock report</h1><p>The warehouse counted every item in the first week of March, and the numbers below were checked twice before printing.</p>\
+        <table><tr><td>Item</td><td>Amount</td></tr><tr><td>Paper</td><td>1250</td></tr><tr><td>Folders</td><td>320</td></tr></table><p>Second paragraph after the table.</p><p>Copy to:<br>Archive office<br>Second floor storage room<br>Front desk</p>";
+    let ar = "<div dir=rtl><p>تقرير المخزن عن شهر مارس وفيه عدد المواد الموجودة في المستودع</p>\
+        <table><tr><td>المادة</td><td>العدد</td></tr><tr><td>ورق</td><td>١٢٥٠</td></tr><tr><td>ملفات</td><td>٣٢٠</td></tr></table></div>";
+    let mut images = Vec::new();
+    for (name, body) in [("en", en), ("ar", ar)] {
+        let pdf = env.path(&format!("{name}.pdf"));
+        let o = html::HtmlOptions { page_width_mm: 210.0, page_height_mm: 297.0, margin_mm: 20.0, landscape: false };
+        html::html_to_pdf(&edge, &format!("<meta charset=utf-8>{style}{body}"), &o, &pdf, &env.ctx).unwrap();
+        let po = PdfToImagesOptions { format: RasterFormat::Png, dpi: 200.0, jpeg_quality: 90, transparent: false, pages: "".into() };
+        images.push(convert::pdf_to_images(&pdf, None, &po, env.dir.path(), name, &env.ctx).unwrap().files[0].0.clone());
+    }
+    std::fs::create_dir_all(env.path("read-back")).unwrap();
+    let mut out = Vec::new();
+    for f in FORMATS {
+        let file = env.path(&format!("result.{}", f.extension()));
+        let r = image_text::images_to_text(&q, &tess, set.tessdata.as_deref(), &images, "eng+ara", f, &file, &env.ctx).unwrap();
+        assert_eq!(r.files[0].0, file);
+        out.push(file);
+    }
+    if let Some(dir) = std::env::var_os("PDF_STUDIO_KEEP_IMAGE_TEXT") {
+        for f in out.iter().chain(&images) {
+            std::fs::copy(f, Path::new(&dir).join(f.file_name().unwrap())).unwrap();
+        }
+    }
+    let arabic = set.tessdata.as_deref().is_some_and(|d| d.join("ara.traineddata").is_file()) && pdf_engine::winocr::is_available("ar");
+    let want = |t: &str, what: &str| {
+        for w in ["Stock report", "Second paragraph after the table", "Folders", "1250"] {
+            assert!(t.contains(w), "{what} lacks {w:?}\n{t}");
+        }
+        if arabic {
+            for w in ["المستودع", "المادة", "ملفات", "١٢٥٠", "٣٢٠"] {
+                assert!(t.contains(w), "{what} lacks {w}\n{t}");
+            }
+        }
+    };
+    let text = std::fs::read_to_string(&out[0]).unwrap();
+    want(&text, "txt");
+
+    let doc = read_back(&so, &env, &out[1], "txt:Text (encoded):UTF8", "txt");
+    want(&doc, "docx");
+    assert!(doc.contains("checked twice before printing."), "wrapped lines become one paragraph\n{doc}");
+    assert!(doc.lines().any(|l| l.trim() == "Archive office"), "lines of a list stay apart\n{doc}");
+    let mut xml = String::new();
+    std::io::Read::read_to_string(
+        &mut zip::ZipArchive::new(std::fs::File::open(&out[1]).unwrap()).unwrap().by_name("word/document.xml").unwrap(),
+        &mut xml,
+    )
+    .unwrap();
+    assert_eq!(xml.matches("<w:tbl>").count(), 2, "both tables are real tables");
+    assert!(xml.contains("Heading1") && xml.contains("<w:bidi/>"));
+
+    verify_pdf(&q, &out[2], None, Some(2), &env.ctx).unwrap();
+    want(&labels(&out[2], None).join("\n"), "pdf");
+    // The page still shows the picture.
+    let po = PdfToImagesOptions { format: RasterFormat::Png, dpi: 60.0, jpeg_quality: 90, transparent: false, pages: "1".into() };
+    let shown = convert::pdf_to_images(&out[2], None, &po, &env.path("read-back"), "shown", &env.ctx).unwrap().files[0].0.clone();
+    let shown = image::open(shown).unwrap().to_luma8();
+    let original =
+        image::open(&images[0]).unwrap().resize_exact(shown.width(), shown.height(), image::imageops::FilterType::Triangle).to_luma8();
+    let diff: f64 = shown.pixels().zip(original.pixels()).map(|(a, b)| f64::from(a.0[0].abs_diff(b.0[0]))).sum::<f64>()
+        / f64::from(shown.width() * shown.height());
+    assert!(diff < 4.0, "the picture changed: {diff}");
+
+    let csv = read_back(&so, &env, &out[3], "csv:Text - txt - csv (StarCalc):44,34,76,1,,0,false,true,false", "csv");
+    assert!(csv.contains("Item,Amount") && csv.contains("Paper,1250") && csv.contains("Folders,320"), "{csv}");
+
+    let page = std::fs::read_to_string(&out[4]).unwrap();
+    want(&page, "html");
+    assert!(page.contains("<td>Paper</td><td>1250</td>") && page.contains("dir=\"rtl\""), "{page}");
+
+    // A picture without text is refused instead of giving an empty document.
+    let blank = env.path("blank.png");
+    image::RgbImage::from_pixel(1600, 60, image::Rgb([255; 3])).save(&blank).unwrap();
+    let blank = [blank];
+    let run = |f, name: &str| image_text::images_to_text(&q, &tess, set.tessdata.as_deref(), &blank, "eng", f, &env.path(name), &env.ctx);
+    assert_eq!(run(TextFormat::Docx, "b.docx").unwrap_err().code(), "INVALID_INPUT");
+    assert!(run(TextFormat::Pdf, "b.pdf").unwrap().warnings.iter().any(|w| w.contains("no text was found")));
+}
+
+/// A person's own picture: `PDF_STUDIO_OWN_IMAGE=<file> PDF_STUDIO_KEEP_IMAGE_TEXT=<folder>`.
+#[test]
+fn own_image_in_every_format() {
+    let set = engines();
+    let (Some(img), Some(dir), Some(tess)) =
+        (std::env::var_os("PDF_STUDIO_OWN_IMAGE"), std::env::var_os("PDF_STUDIO_KEEP_IMAGE_TEXT"), set.tesseract.clone())
+    else {
+        eprintln!("SKIPPED (set PDF_STUDIO_OWN_IMAGE)");
+        return;
+    };
+    let env = Env::new();
+    for f in FORMATS {
+        let out = Path::new(&dir).join(format!("own.{}", f.extension()));
+        image_text::images_to_text(&qpdf(), &tess, set.tessdata.as_deref(), &[PathBuf::from(&img)], "eng+ara", f, &out, &env.ctx).unwrap();
+    }
 }

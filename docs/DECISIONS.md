@@ -135,3 +135,9 @@ Release builds use `opt-level = "s"`, `lto = true`, `codegen-units = 1`, `strip 
 - Four jobs on `windows-latest`: screens, Rust engine tests, installer build, and an install/start/uninstall check on a **second, separate runner** that has no build tools output from the first (`scripts/check-installer.ps1`). Runners have WebView2 and developer software preinstalled, so this is not proof for a bare Windows installation.
 - Actions are pinned by commit, the token is read-only, no secret is available: the updater key stays on the owner's computer and releases are still made there.
 - LibreOffice, Tesseract and veraPDF are not installed on the runners; the tests that need them are listed as not run in the job summary.
+
+## D-030 Image to text: several file types (0.7.1)
+- The recognized words and their positions become a page for the layout analysis of PDF → Word, so the existing Word and Excel writers are reused. Table borders are found as long thin dark lines in the picture.
+- Lines stay separate when the next word would still have fitted (letterheads, lists); otherwise they flow into one paragraph.
+- Logos, stamps and signatures are not copied into Word; the PDF type keeps the whole picture.
+- Numbers still come only from the Windows recognizer. Its half-size pass may complete a number when it read the same digits plus more over a wider, otherwise empty place (the lost final ٠).

@@ -783,6 +783,43 @@ try {
     if (unavailable || !globalThis.ocrAvailable) throw new Error('OCR still unavailable')
   })
 
+  await step('image to text saved as Word via real UI: a photo of a table becomes a Word table', async () => {
+    const png = join(fixtures, 'table.png').replaceAll('/', '\\')
+    const draw = `Add-Type -AssemblyName System.Drawing
+$b = New-Object Drawing.Bitmap 1240, 900; $g = [Drawing.Graphics]::FromImage($b); $g.Clear([Drawing.Color]::White)
+$f = New-Object Drawing.Font 'Arial', 30; $p = New-Object Drawing.Pen ([Drawing.Color]::Black), 3
+$g.DrawString('Office supplies ordered today', $f, [Drawing.Brushes]::Black, 100, 80)
+$r = @(@('Item', 'Amount'), @('Paper', '1250'), @('Folders', '320'))
+0..2 | % { $i = $_; 0..1 | % { $x = 100 + 400 * $_; $y = 220 + 100 * $i; $g.DrawRectangle($p, $x, $y, 400, 100); $g.DrawString($r[$i][$_], $f, [Drawing.Brushes]::Black, $x + 30, $y + 25) } }
+$b.Save('${png}')`
+    execFileSync('powershell.exe', ['-NoProfile', '-Command', draw])
+    await navigate('/tools/image-to-text')
+    await waitFor(() => exec('return !!document.querySelector("[data-testid=add-files]")'), 'image screen')
+    await invoke('e2e_drop_files', { names: ['table.png'] })
+    await waitFor(() => exec('return document.querySelectorAll("[data-testid^=input-]").length === 1'), 'image')
+    await exec(
+      'const s=document.querySelector("#image-to-text-format"); s.value="docx"; s.dispatchEvent(new Event("change",{bubbles:true}))',
+    )
+    await invoke('e2e_next_output', { name: 'table-text.docx' })
+    await click('[data-testid=choose-output]')
+    await waitFor(() => exec('return !document.querySelector("[data-testid=run]").disabled'), 'run enabled')
+    await click('[data-testid=run]')
+    await waitFor(
+      () =>
+        exec(
+          'const e=document.querySelector("[data-testid=job-progress]"); return e && e.dataset.status === "completed"',
+        ),
+      'recognition completed',
+      90000,
+    )
+    await screenshot('image-to-text-en.png')
+    const xml = execFileSync('C:/Windows/System32/tar.exe', ['-xOf', join(fixtures, 'table-text.docx'), 'word/document.xml'], {
+      encoding: 'utf8',
+    })
+    for (const w of ['<w:tbl>', 'Office supplies', 'Folders', '1250', '320'])
+      if (!xml.includes(w)) throw new Error(`Word file lacks ${w}`)
+  })
+
   await step('engines page: install plans via real IPC; installed engines show no Install button', async () => {
     const r = await invoke('engine_install_plans', {})
     if (r.err) throw new Error(JSON.stringify(r.err))

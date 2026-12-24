@@ -4,6 +4,7 @@
 import type { InputKind } from '@/services/api'
 import type {
   FileRef,
+  ImageTextFormat,
   InputRef,
   JobRequest,
   ManualTable,
@@ -115,6 +116,8 @@ export interface ToolDefinition {
   multipleInputs: boolean
   minInputs: number
   output: { kind: 'file' | 'folder'; ext: 'pdf' | 'txt' | 'docx' | 'xlsx' | 'pptx'; suffix: string }
+  /** Field whose value is the file type, when the user chooses it. */
+  formatField?: string
   priority: 'P0' | 'P1' | 'P2'
   requiredEngines: readonly string[]
   view: ToolView
@@ -1450,9 +1453,23 @@ export const TOOLS: ToolDefinition[] = [
     priority: 'P1',
     requiredEngines: ['tesseract'],
     view: 'generic',
-    fields: [{ kind: 'text', key: 'languages', labelKey: 'fields.ocrLanguages', default: 'eng+ara' }],
+    formatField: 'format',
+    fields: [
+      {
+        kind: 'select',
+        key: 'format',
+        labelKey: 'fields.saveAs',
+        options: ['docx', 'pdf', 'xlsx', 'html', 'txt'].map((f) => ({
+          value: f,
+          labelKey: `fields.textFormats.${f}`,
+        })),
+        default: 'txt',
+      },
+      { kind: 'text', key: 'languages', labelKey: 'fields.ocrLanguages', default: 'eng+ara' },
+    ],
     build: (c) => ({
       tool: 'image-to-text',
+      format: str(c.values, 'format') as ImageTextFormat,
       images: c.inputs.map((i) => i.file.id),
       languages: str(c.values, 'languages'),
       output: c.output,
@@ -1524,6 +1541,11 @@ export function defaultValues(tool: ToolDefinition): Values {
 }
 
 /** Default output name: "<input stem>-<suffix>.<ext>". */
+/** File type of the result: fixed, or chosen by the user. */
+export function outputExt(tool: ToolDefinition, values: Values): string {
+  return tool.formatField ? str(values, tool.formatField) : tool.output.ext
+}
+
 export function outputName(tool: ToolDefinition, input?: FileRef): string {
   const stem = input ? input.displayName.replace(/\.[^.]+$/, '') : tool.id
   return tool.output.suffix ? `${stem}-${tool.output.suffix}` : stem

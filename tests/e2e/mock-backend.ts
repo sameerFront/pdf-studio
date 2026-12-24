@@ -9,7 +9,7 @@ export const mockBackendScript = `
   let fileSeq = 0;
   const mkFile = (name, kind = 'read') => ({ id: 'grant-' + (++fileSeq), displayName: name, sizeBytes: 12345, extension: name.split('.').pop().toLowerCase(), kind, folderHint: 'Documents' });
   window.__mockCalls = [];
-  const tools = ['merge-pdf','split-pdf','organize-pdf','remove-pages','extract-pages','rotate-pdf','duplicate-pages','reverse-pages','insert-pages','images-to-pdf','text-to-pdf','extract-images','compress-pdf','repair-pdf','protect-pdf','unlock-pdf','pdf-permissions','edit-metadata','remove-metadata','watermark-pdf','page-numbers','header-footer','crop-pdf','sign-pdf','edit-pdf','fill-pdf-form','pdf-to-images','pdf-to-text','flatten-pdf','redact-pdf','compare-pdf','html-to-pdf','digital-signature','verify-signature','pdf-to-excel'];
+  const tools = ['merge-pdf','split-pdf','organize-pdf','remove-pages','extract-pages','rotate-pdf','duplicate-pages','reverse-pages','insert-pages','images-to-pdf','text-to-pdf','extract-images','compress-pdf','repair-pdf','protect-pdf','unlock-pdf','pdf-permissions','edit-metadata','remove-metadata','watermark-pdf','page-numbers','header-footer','crop-pdf','sign-pdf','edit-pdf','fill-pdf-form','pdf-to-images','pdf-to-text','flatten-pdf','redact-pdf','compare-pdf','html-to-pdf','digital-signature','verify-signature','pdf-to-excel','image-to-text'];
   // A real three-page PDF with nested bookmarks, so that PDF.js renders something.
   const samplePdf = () => {
     const words = ['one', 'two', 'three'];

@@ -268,6 +268,24 @@ pub fn parse_tsv(tsv: &str, scale: f32) -> Vec<Candidate> {
         .collect()
 }
 
+/// Tesseract's lines (TSV block, paragraph and line numbers) with their words.
+pub fn parse_tsv_lines(tsv: &str) -> Vec<Line> {
+    let mut out: Vec<(Vec<&str>, Line)> = Vec::new();
+    for row in tsv.lines() {
+        let Some(c) = parse_tsv(row, 1.0).pop() else { continue };
+        // Table rules read as characters.
+        if c.word.text.chars().all(|c| "|_—–-[]{}".contains(c)) && c.word.text != "-" {
+            continue;
+        }
+        let key: Vec<&str> = row.split('\t').skip(1).take(4).collect();
+        match out.last_mut() {
+            Some((k, l)) if *k == key => l.words.push(c.word),
+            _ => out.push((key, Line { words: vec![c.word] })),
+        }
+    }
+    out.into_iter().map(|(_, l)| l).collect()
+}
+
 /// Confidence given to words of the second Windows pass.
 const SECOND_PASS: f32 = 80.0;
 
@@ -283,6 +301,38 @@ pub fn as_candidates(words: Vec<Word>, k: f32) -> Vec<Candidate> {
 }
 
 // ───────────── merge
+
+/// The recognizer can lose the last ٠ (a small dot) of a number. A second pass of the same
+/// recognizer completes it, if it read the same digits and more, over a wider place.
+pub fn complete_numbers(base: &mut [Word], second: &[Word], k: f32) {
+    let number = |s: &str| has_digit(s) && s.chars().all(|c| is_digit(c) || "/.,-٫٬".contains(c));
+    for i in 0..base.len() {
+        let w = &base[i];
+        let text = clean(&w.text);
+        if !number(&text) {
+            continue;
+        }
+        let digit = (w.x1 - w.x0) / text.chars().count() as f32;
+        for s in second {
+            let full = clean(&s.text);
+            let place = Word { text: full.clone(), x0: s.x0 * k, y0: s.y0 * k, x1: s.x1 * k, y1: s.y1 * k };
+            let extra = full.chars().count().saturating_sub(text.chars().count()) as f32;
+            let wider = (place.x1 - place.x0) - (w.x1 - w.x0);
+            if extra > 0.0
+                && number(&full)
+                && full.contains(text.as_str())
+                && same_row(w, &place)
+                && overlap(w.x0, w.x1, place.x0, place.x1) > 0.8 * (w.x1 - w.x0)
+                && wider > 0.4 * digit * extra
+                // The rest of a number read in pieces is not missing.
+                && !base.iter().enumerate().any(|(j, o)| j != i && same_row(o, &place) && overlap(o.x0, o.x1, place.x0, place.x1) > 0.0)
+            {
+                base[i] = place;
+                break;
+            }
+        }
+    }
+}
 
 fn overlap(a0: f32, a1: f32, b0: f32, b1: f32) -> f32 {
     (a1.min(b1) - a0.max(b0)).max(0.0)
@@ -598,6 +648,10 @@ pub fn write_text_layer(lines: &[Line], size: (u32, u32), dpi: f32, out: &std::p
 }
 
 fn visual_order(text: &str) -> String {
+    // Latin words keep their order; without this, "due," would become ",due".
+    if text.chars().any(|c| c.is_alphabetic()) && !text.chars().any(is_arabic) {
+        return text.to_string();
+    }
     let info = unicode_bidi::BidiInfo::new(text, Some(unicode_bidi::Level::rtl()));
     info.paragraphs.first().map(|p| info.reorder_line(p, p.range.clone()).into_owned()).unwrap_or_default()
 }
@@ -621,6 +675,23 @@ mod tests {
         let base = vec![w("المدبنة", 300.0, 400.0), w("٢٠٢٤/٠٥/١٧", 100.0, 280.0)];
         let t = vec![c("المدينة", 300.0, 400.0, 92.0), c("7075/07/11", 100.0, 280.0, 95.0)];
         assert_eq!(text(&merge(base, &[t], |_| false)), "المدينة ٢٠٢٤/٠٥/١٧");
+    }
+
+    #[test]
+    fn lost_zero_is_completed_only_where_there_is_more_ink() {
+        let half = |text: &str, x0: f32, x1: f32| Word { text: text.into(), x0: x0 / 2.0, y0: 50.0, x1: x1 / 2.0, y1: 70.0 };
+        let run = |second: Word| {
+            let mut base = vec![w("٣٢", 100.0, 150.0)];
+            complete_numbers(&mut base, &[second], 2.0);
+            base[0].text.clone()
+        };
+        assert_eq!(run(half("٣٢٠", 100.0, 175.0)), "٣٢٠");
+        assert_eq!(run(half("٣٢٠", 100.0, 151.0)), "٣٢", "no room for another digit");
+        assert_eq!(run(half("٣٧٠", 100.0, 175.0)), "٣٢", "other digits are not taken over");
+        assert_eq!(run(half("٣٢٠", 300.0, 375.0)), "٣٢", "another place");
+        let mut date = vec![w("٢٠٢٤/", 100.0, 200.0), w("٠٥", 205.0, 250.0)];
+        complete_numbers(&mut date, &[half("٢٠٢٤/٠٥", 100.0, 250.0)], 2.0);
+        assert_eq!((date[0].text.as_str(), date[1].text.as_str()), ("٢٠٢٤/", "٠٥"), "pieces of one number");
     }
 
     #[test]

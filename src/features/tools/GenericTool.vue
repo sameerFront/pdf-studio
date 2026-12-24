@@ -11,7 +11,7 @@ import OptionsForm from './OptionsForm.vue'
 import { useInputs } from '@/composables/useInputs'
 import { useToolRun } from '@/composables/useToolRun'
 import { useDropTarget } from '@/stores/drop'
-import { defaultValues, type PanelData, type ToolDefinition, type Values } from '@/tools/registry'
+import { defaultValues, outputExt, type PanelData, type ToolDefinition, type Values } from '@/tools/registry'
 import { toAppError } from '@/services/api'
 import type { FileRef } from '@/types/contracts'
 
@@ -82,7 +82,8 @@ const canRun = computed(
 )
 
 watch(
-  () => inputs.items.value[0]?.file.id,
+  // Another file type needs another file name.
+  [() => inputs.items.value[0]?.file.id, () => outputExt(props.tool, values.value)],
   () => {
     runner.output.value = null
   },
@@ -160,7 +161,7 @@ async function start() {
             class="w-full justify-start"
             :disabled="!available"
             data-testid="choose-output"
-            @click="runner.chooseOutput(inputs.items.value[0]?.file)"
+            @click="runner.chooseOutput(inputs.items.value[0]?.file, outputExt(tool, values))"
           >
             <FolderOutput />
             <span class="ltr-isolate truncate">{{

@@ -199,7 +199,7 @@
     },
     "image-to-text": {
       "name": "Image to text",
-      "description": "Recognize text in images."
+      "description": "Recognize text in images and save it as Word, PDF, Excel, a web page or plain text."
     },
     "scanned-pdf-to-text": {
       "name": "Scanned PDF to text",
@@ -425,7 +425,15 @@
     "timestampSectigo": "Sectigo",
     "timestampCustom": "Another service…",
     "timestampUrl": "Address of the timestamp service",
-    "timestampHint": "Proves when you signed. Needs the internet: the service receives a hash of the signature, not your document."
+    "timestampHint": "Proves when you signed. Needs the internet: the service receives a hash of the signature, not your document.",
+    "saveAs": "Save as",
+    "textFormats": {
+      "docx": "Word document (.docx)",
+      "pdf": "PDF with selectable text (.pdf)",
+      "xlsx": "Excel workbook (.xlsx)",
+      "html": "Web page (.html)",
+      "txt": "Plain text (.txt)"
+    }
   },
   "validation": {
     "required": "This field is required.",

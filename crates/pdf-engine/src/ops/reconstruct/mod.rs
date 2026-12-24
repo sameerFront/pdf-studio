@@ -266,7 +266,7 @@ fn manual_grids(tables: &[ManualTable], page: u32) -> Result<Vec<layout::ManualG
         .collect()
 }
 
-fn table_rows(t: &layout::Table) -> Vec<Vec<String>> {
+pub(super) fn table_rows(t: &layout::Table) -> Vec<Vec<String>> {
     t.cells
         .iter()
         .map(|row| {
@@ -279,17 +279,16 @@ fn table_rows(t: &layout::Table) -> Vec<Vec<String>> {
         .collect()
 }
 
-pub fn pdf_to_excel(
-    input: &Path,
-    password: Option<&Secret>,
-    o: &ExcelOptions,
-    out: &Path,
-    ctx: &JobContext,
-) -> Result<(OpOutput, ReconstructReport)> {
-    let a = analyse(input, password, &o.pages, false, (&o.tables, &o.manual_pages), ctx)?;
+/// Sheets for analysed pages, named "`label` n".
+pub(super) fn sheets_of(
+    pages: &[(PageData, Layout)],
+    numbers: &[u32],
+    label: &str,
+    (content, mode): (ExcelContent, SheetMode),
+    report: &mut ReconstructReport,
+) -> Vec<xlsx::Sheet> {
     let mut sheets: Vec<xlsx::Sheet> = Vec::new();
-    let mut report = a.report;
-    for ((_, lay), n) in a.pages.iter().zip(&a.numbers) {
+    for ((_, lay), n) in pages.iter().zip(numbers) {
         let mut page_rows: Vec<Vec<String>> = Vec::new();
         let mut page_rtl = lay.rtl;
         let mut page_merges: Vec<layout::Span> = Vec::new();
@@ -300,9 +299,9 @@ pub fn pdf_to_excel(
                     report.tables += 1;
                     t_index += 1;
                     let rows = table_rows(t);
-                    match o.sheets {
+                    match mode {
                         SheetMode::PerTable => sheets.push(xlsx::Sheet {
-                            name: format!("Page {n} table {t_index}"),
+                            name: format!("{label} {n} table {t_index}"),
                             rows,
                             rtl: t.rtl,
                             merges: t.logical_spans(),
@@ -318,7 +317,7 @@ pub fn pdf_to_excel(
                         }
                     }
                 }
-                Block::Para(p) if o.content == ExcelContent::TablesAndText => {
+                Block::Para(p) if content == ExcelContent::TablesAndText => {
                     report.paragraphs += 1;
                     for l in &p.lines {
                         page_rows.push(vec![l.text()]);
@@ -327,12 +326,25 @@ pub fn pdf_to_excel(
                 _ => {}
             }
         }
-        if o.sheets == SheetMode::PerPage && !page_rows.is_empty() {
-            sheets.push(xlsx::Sheet { name: format!("Page {n}"), rows: page_rows, rtl: page_rtl, merges: page_merges });
-        } else if o.sheets == SheetMode::PerTable && o.content == ExcelContent::TablesAndText && !page_rows.is_empty() {
-            sheets.push(xlsx::Sheet { name: format!("Page {n} text"), rows: page_rows, rtl: page_rtl, merges: vec![] });
+        if mode == SheetMode::PerPage && !page_rows.is_empty() {
+            sheets.push(xlsx::Sheet { name: format!("{label} {n}"), rows: page_rows, rtl: page_rtl, merges: page_merges });
+        } else if mode == SheetMode::PerTable && content == ExcelContent::TablesAndText && !page_rows.is_empty() {
+            sheets.push(xlsx::Sheet { name: format!("{label} {n} text"), rows: page_rows, rtl: page_rtl, merges: vec![] });
         }
     }
+    sheets
+}
+
+pub fn pdf_to_excel(
+    input: &Path,
+    password: Option<&Secret>,
+    o: &ExcelOptions,
+    out: &Path,
+    ctx: &JobContext,
+) -> Result<(OpOutput, ReconstructReport)> {
+    let a = analyse(input, password, &o.pages, false, (&o.tables, &o.manual_pages), ctx)?;
+    let mut report = a.report;
+    let sheets = sheets_of(&a.pages, &a.numbers, "Page", (o.content, o.sheets), &mut report);
     if sheets.is_empty() {
         return Err(EngineError::InvalidInput(
             "no tables were detected on the selected pages; choose \"Tables and text\" to export every text line".into(),

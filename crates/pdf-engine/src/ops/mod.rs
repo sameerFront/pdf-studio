@@ -6,6 +6,7 @@ pub mod compare;
 pub mod convert;
 pub mod forms;
 pub mod html;
+pub mod image_text;
 pub mod info;
 pub mod ocr;
 mod ocr_arabic;

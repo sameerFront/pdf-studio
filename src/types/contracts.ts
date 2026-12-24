@@ -142,6 +142,8 @@ export interface FieldValue {
   checked?: boolean
 }
 
+export type ImageTextFormat = 'txt' | 'docx' | 'pdf' | 'xlsx' | 'html'
+
 export type JobRequest =
   | { tool: 'merge-pdf'; inputs: InputRef[]; output: string }
   | { tool: 'split-pdf'; input: InputRef; mode: SplitMode; output: string }
@@ -314,7 +316,13 @@ export type JobRequest =
     }
   | { tool: 'ocr-pdf'; input: InputRef; options: OcrOptions; output: string }
   | { tool: 'scanned-pdf-to-text'; input: InputRef; options: OcrOptions; output: string }
-  | { tool: 'image-to-text'; images: string[]; languages: string; output: string }
+  | {
+      tool: 'image-to-text'
+      images: string[]
+      languages: string
+      format: ImageTextFormat
+      output: string
+    }
   | { tool: 'office-to-pdf'; input: InputRef; output: string }
   | {
       tool: 'html-to-pdf'

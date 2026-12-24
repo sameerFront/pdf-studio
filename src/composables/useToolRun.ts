@@ -19,14 +19,14 @@ export function useToolRun(tool: () => ToolDefinition | undefined) {
     () => !!job.value && !['completed', 'failed', 'cancelled'].includes(job.value.status),
   )
 
-  async function chooseOutput(input?: FileRef) {
+  async function chooseOutput(input?: FileRef, ext?: string) {
     const def = tool()
     if (!def) return
     try {
       const r =
         def.output.kind === 'folder'
           ? await api.selectOutputFolder()
-          : await api.selectOutputFile(outputName(def, input), def.output.ext)
+          : await api.selectOutputFile(outputName(def, input), ext ?? def.output.ext)
       if (r) output.value = r
     } catch (e) {
       toast.error(t(toAppError(e).messageKey))

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1 — 2026-12-24 (development build)
+- Image to text: choose the file type — Word, PDF with selectable text, Excel, web page or plain text. Tables, headings and separate lines are kept where they can be recognized.
+- Fixed: Arabic OCR could lose the zero at the end of a number (٣٢٠ became ٣٢).
+
 ## 0.7.0 — 2026-12-24 (development build)
 - Edit PDF: resize handles for text, pictures, shapes, lines and drawings (pictures keep their proportions; hold Shift to change that), with undo.
 - PDF → Excel: merged cells become merged cells, wrapped lines stay in one cell, and **Check the tables and correct the columns** lets you move, add or remove column lines and mark tables on the page.

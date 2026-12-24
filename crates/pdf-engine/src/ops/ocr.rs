@@ -75,7 +75,7 @@ fn arabic_page(
     let (page, scale) = arabic::normalize(img);
     let original = page;
     let page = arabic::remove_strokes(&original);
-    let base = match crate::winocr::recognize(&page, "ar") {
+    let mut base = match crate::winocr::recognize(&page, "ar") {
         Ok(Some(w)) if arabic::mostly_arabic(&w) => w,
         Ok(_) => return Ok(None),
         Err(e) => {
@@ -115,6 +115,7 @@ fn arabic_page(
     }
     // The same recognizer at half size makes different mistakes, so it gets a vote too.
     if let Some(w) = crate::winocr::recognize(&small, "ar")? {
+        arabic::complete_numbers(&mut base, &w, 2.0);
         ok.push(arabic::as_candidates(w, 2.0));
     }
     let mut lines = arabic::merge(base, &ok, |w| {
@@ -237,13 +238,13 @@ pub fn ocr_pdf(
 }
 
 /// Tesseract alone is unreliable on Arabic-Indic digits: say so when Windows cannot help.
-fn missing_recognizer_warning(langs: &[String]) -> Option<String> {
+pub(super) fn missing_recognizer_warning(langs: &[String]) -> Option<String> {
     (langs.iter().any(|l| l == "ara") && !crate::winocr::is_available("ar")).then(|| {
         "Arabic text recognition is not installed in Windows, so numbers and dates on Arabic pages may be wrong; add Arabic in Windows Settings > Time & language > Language & region".into()
     })
 }
 
-fn push_arabic(lines: &[arabic::Line], n: usize, kind: &str, text: &mut String, warnings: &mut Vec<String>) {
+pub(super) fn push_arabic(lines: &[arabic::Line], n: usize, kind: &str, text: &mut String, warnings: &mut Vec<String>) {
     text.push_str(arabic::to_text(lines).trim_end());
     text.push_str("\n\n");
     let note = "handwriting, stamps and text under a signature can be missing; compare names and numbers with the original";
@@ -311,43 +312,32 @@ pub fn scanned_pdf_to_text(
     Ok(OpOutput { files: vec![(out.to_path_buf(), 0)], warnings })
 }
 
-pub fn images_to_text(
+/// One recognized picture.
+pub(super) struct Recognized {
+    pub size: (u32, u32),
+    pub lines: Vec<arabic::Line>,
+    /// Tesseract's own plain text; `None` for Arabic pages, whose text comes from `lines`.
+    pub text: Option<String>,
+}
+
+/// Recognize one picture; word boxes are in its pixels.
+pub(super) fn recognize(
     exe: &Path,
     tessdata: Option<&Path>,
-    images: &[PathBuf],
-    languages: &str,
-    out: &Path,
+    img: &image::DynamicImage,
+    langs: &[String],
+    tag: &str,
     ctx: &JobContext,
-) -> Result<OpOutput> {
-    let list = validate_languages(languages, tessdata)?;
-    let langs = list.join("+");
-    let mut text = String::new();
-    let mut warnings: Vec<String> = missing_recognizer_warning(&list).into_iter().collect();
-    for (i, p) in images.iter().enumerate() {
-        ctx.check_cancelled()?;
-        let img = crate::ops::convert::decode_image(&std::fs::read(p)?)?;
-        if images.len() > 1 {
-            text.push_str(&format!(
-                "----- {} -----\n",
-                crate::process::redact(&p.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default())
-            ));
-        }
-        if let Some(lines) = arabic_page(exe, tessdata, &img, &list, &format!("img-{i}"), ctx)? {
-            push_arabic(&lines, i + 1, "image", &mut text, &mut warnings);
-            ctx.progress(i as u64 + 1, images.len() as u64);
-            continue;
-        }
-        let png = ctx.work_dir().join(format!("img-{i}.png"));
-        img.to_rgb8().save(&png)?;
-        let base = ctx.work_dir().join(format!("img-text-{i}"));
-        match tesseract(exe, tessdata, &png, &base, &langs, 300.0, &[], ctx) {
-            Ok(_) => text.push_str(std::fs::read_to_string(base.with_extension("txt")).unwrap_or_default().replace('\u{c}', "").trim_end()),
-            Err(EngineError::Cancelled) => return Err(EngineError::Cancelled),
-            Err(e) => warnings.push(format!("image {}: recognition failed ({e})", i + 1)),
-        }
-        text.push_str("\n\n");
-        ctx.progress(i as u64 + 1, images.len() as u64);
+) -> Result<Recognized> {
+    let size = (img.width(), img.height());
+    if let Some(lines) = arabic_page(exe, tessdata, img, langs, tag, ctx)? {
+        return Ok(Recognized { size, lines, text: None });
     }
-    std::fs::write(out, text.as_bytes())?;
-    Ok(OpOutput { files: vec![(out.to_path_buf(), 0)], warnings })
+    let png = ctx.work_dir().join(format!("{tag}.png"));
+    img.to_rgb8().save(&png)?;
+    let base = ctx.work_dir().join(format!("{tag}-text"));
+    tesseract(exe, tessdata, &png, &base, &langs.join("+"), 300.0, &["txt", "tsv"], ctx)?;
+    let text = std::fs::read_to_string(base.with_extension("txt"))?.replace('\u{c}', "");
+    let lines = arabic::parse_tsv_lines(&std::fs::read_to_string(base.with_extension("tsv"))?);
+    Ok(Recognized { size, lines, text: Some(text) })
 }

@@ -226,7 +226,7 @@ export const CONTRACT_SAMPLES: JobRequest[] = [
     options: { languages: 'ara', dpi: 300, pages: '', skipTextPages: false },
     output: 'o',
   },
-  { tool: 'image-to-text', images: ['img'], languages: 'eng', output: 'o' },
+  { tool: 'image-to-text', images: ['img'], languages: 'eng', format: 'docx', output: 'o' },
   { tool: 'office-to-pdf', input: i, output: 'o' },
   {
     tool: 'html-to-pdf',

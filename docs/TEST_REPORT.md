@@ -2,6 +2,16 @@
 
 Run date: 2026-11-28 (signature work re-run 2026-11-29), Windows 11 Home 10.0.26300 x64 (development machine, not a clean VM). All numbers below come from commands executed in this session.
 
+## 0.7.1 (2026-12-24)
+| Check | Result |
+|---|---|
+| `cargo test --workspace --locked` | 130 passed, 0 failed (tests needing a flag or a private picture do nothing without it) |
+| clippy, rustfmt, ESLint, Prettier, vue-tsc | clean |
+| Vitest / Playwright (mocked backend) | 24 / 20 passed |
+| Desktop E2E (`run.mjs`, real app) | 16 passed; new: a picture of a table saved as Word contains a real table |
+
+`image_text_is_saved_in_every_format`: an English and an Arabic page with tables, saved as txt, docx, pdf, xlsx and html; Word and Excel read back by LibreOffice, the PDF by PDFium and QPDF, and its picture compared with the original. A real scanned Arabic letter (private, not in the repository) gave the same words in txt, docx, xlsx and html. Microsoft Office was not used.
+
 ## 0.7.0 (2026-12-24)
 | Check | Result |
 |---|---|
