@@ -45,8 +45,10 @@ try {
 } finally {
   if (-not $app.HasExited) { [void]$app.CloseMainWindow(); if (-not $app.WaitForExit(10000)) { $app.Kill(); $app.WaitForExit() } }
 }
+# A silent uninstall gives up while Windows still counts the app that was just closed as running.
+Start-Sleep -Seconds 3
 Start-Process (Join-Path $dir 'uninstall.exe') -ArgumentList '/S' -Wait
 $end = (Get-Date).AddSeconds(30)
-while ((Test-Path $exe) -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 500 }
+while (((Test-Path $exe) -or (& $entry)) -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 500 }
 if ((Test-Path $exe) -or (& $entry)) { throw 'uninstall left the app behind' }
 Write-Host 'PASS uninstalled'

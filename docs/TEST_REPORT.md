@@ -9,6 +9,10 @@ Run date: 2026-11-28 (signature work re-run 2026-11-29), Windows 11 Home 10.0.26
 | clippy, rustfmt, ESLint, Prettier, vue-tsc | clean |
 | Vitest / Playwright (mocked backend) | 24 / 20 passed |
 | Desktop E2E (`run.mjs`, real app) | 16 passed; new: a picture of a table saved as Word contains a real table |
+| GitHub run 51493090455 (`windows-latest`) | all 4 jobs green, including install, start and uninstall on another computer |
+| Update test (`update.mjs`, 0.5.9 test build to 0.7.1) | first run lost the connection to the app window; second run passed: tampered and replayed updates refused, genuine one installed |
+| Update after publishing (`update.mjs --live`, released 0.7.0 to 0.7.1) | 4 of 5 runs passed; the first run, right after publishing, failed and its message was not kept, so the cause is unknown |
+| Installer check, repeated locally | without a pause after closing the app, 1 of 3 silent uninstalls removed nothing (a repeat removed everything); with a 3-second pause, 5 of 5 passed. The check now waits |
 
 `image_text_is_saved_in_every_format`: an English and an Arabic page with tables, saved as txt, docx, pdf, xlsx and html; Word and Excel read back by LibreOffice, the PDF by PDFium and QPDF, and its picture compared with the original. A real scanned Arabic letter (private, not in the repository) gave the same words in txt, docx, xlsx and html. Microsoft Office was not used.
 
