@@ -16,9 +16,10 @@ $exe = Join-Path $dir 'pdf-studio.exe'
 if (-not (Test-Path $exe)) { throw 'pdf-studio.exe was not installed' }
 Write-Host "PASS installed $((Get-Item $exe).VersionInfo.ProductVersion)"
 $qpdf = Get-ChildItem $dir -Recurse -Filter qpdf.exe | Select-Object -First 1
-$v = & $qpdf.FullName --version | Select-Object -First 1
-if ($LASTEXITCODE -ne 0) { throw 'bundled QPDF does not run' }
-Write-Host "PASS $v"
+# Read everything: Select-Object -First stops the program early and falsifies its exit code.
+$v = @(& $qpdf.FullName --version)
+if ($LASTEXITCODE -ne 0) { throw "bundled QPDF does not run: exit code $LASTEXITCODE" }
+Write-Host "PASS $($v[0])"
 $app = Start-Process $exe -PassThru
 try {
   $end = (Get-Date).AddSeconds(60)
